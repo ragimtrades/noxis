@@ -1,0 +1,3190 @@
+<!DOCTYPE html>
+<html lang="az" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noxis</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --bg-server: #1e1f22;
+      --bg-sidebar: #2b2d31;
+      --bg-main: #313338;
+      --bg-card: #232428;
+      --bg-elevated: #383a40;
+      --accent: #5865f2;
+      --accent-hover: #4752c4;
+      --green: #23a559;
+      --red: #da373c;
+      --amber: #f0b232;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: #f2f3f5;
+      margin: 0;
+      overflow: hidden;
+      height: 100dvh;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #1a1b1e; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4e5058; }
+
+    .speaking-ring {
+      box-shadow: 0 0 0 3px #23a559, 0 0 18px rgba(35, 165, 89, 0.45);
+    }
+
+    .sound-btn-active {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 2px #5865f2, 0 0 16px rgba(88, 101, 242, 0.5);
+    }
+
+    input[type="range"] { accent-color: #5865f2; }
+    .video-mirror { transform: scaleX(-1); }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .pulse-dot { animation: pulseDot 1.8s infinite; }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-full overflow-hidden select-none">
+
+  <!-- Main App Shell -->
+  <div class="flex flex-1 min-h-0 w-full relative overflow-hidden">
+
+    <!-- Mobile Backdrop -->
+    <div id="mobileBackdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden"></div>
+
+    <!-- Left Rail: Servers + Channels -->
+    <aside id="leftSidebar" class="fixed lg:static inset-y-0 left-0 z-40 flex h-full transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+
+      <!-- Server Icon Rail -->
+      <div class="w-[68px] bg-[#1e1f22] flex flex-col items-center py-3 gap-2.5 border-r border-black/20 shrink-0">
+        <button id="homeServerBtn" title="Noxis" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#5865f2] to-[#8b5cf6] text-white flex items-center justify-center font-extrabold text-xl shadow-lg shadow-[#5865f2]/25 transition-all hover:rounded-xl">
+          N
+        </button>
+        <div class="w-8 h-[2px] bg-[#35363c] rounded-full my-0.5"></div>
+        <button id="openCreateChannelQuick" data-i18n-title="createChannel" title="Yeni Kanal Yarat" class="w-12 h-12 rounded-3xl bg-[#313338] hover:bg-[#23a559] text-[#23a559] hover:text-white flex items-center justify-center transition-all hover:rounded-2xl">
+          <i data-lucide="plus" class="w-6 h-6"></i>
+        </button>
+        <button id="openJoinRoomQuick" data-i18n-title="joinByCode" title="Kodla Qoşul" class="w-12 h-12 rounded-3xl bg-[#313338] hover:bg-[#5865f2] text-[#b5bac1] hover:text-white flex items-center justify-center transition-all hover:rounded-2xl">
+          <i data-lucide="link" class="w-5 h-5"></i>
+        </button>
+        <div class="mt-auto flex flex-col gap-2 items-center">
+          <button id="openFreeGuideBtn" data-i18n-title="freeGuideTitle" title="100% Pulsuz Sistem" class="w-11 h-11 rounded-2xl bg-[#2b2d31] hover:bg-[#383a40] text-[#23a559] flex items-center justify-center transition-all">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Channel List Column -->
+      <div class="w-60 bg-[#2b2d31] flex flex-col h-full border-r border-black/20 relative">
+        <!-- Server Header -->
+        <div class="h-12 px-4 flex items-center justify-between border-b border-black/25 shrink-0">
+          <span class="font-extrabold text-[16px] tracking-tight bg-gradient-to-r from-white to-[#b9c0ff] bg-clip-text text-transparent truncate">Noxis</span>
+          <button id="closeLeftSidebarBtn" class="lg:hidden text-[#b5bac1] hover:text-white p-1">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- P2P Connection Status Banner -->
+        <div class="px-3 pt-2.5 pb-1">
+          <div id="p2pStatusBox" class="rounded-lg bg-[#232428] border border-white/5 px-2.5 py-2 flex items-center gap-2 text-xs">
+            <span id="p2pStatusDot" class="w-2 h-2 rounded-full bg-[#f0b232] pulse-dot shrink-0"></span>
+            <div class="min-w-0 flex-1">
+              <div id="p2pStatusTitle" class="font-semibold text-[#f2f3f5] truncate">P2P...</div>
+              <div id="p2pStatusSub" class="text-[11px] text-[#949ba4] truncate">WebRTC + STUN</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Channels Scroll Area -->
+        <div class="flex-1 overflow-y-auto px-2 py-2 space-y-4">
+          <!-- Text Channels -->
+          <div>
+            <div class="flex items-center justify-between px-1.5 mb-1">
+              <span data-i18n="textChannels" class="text-[11px] font-bold uppercase tracking-wider text-[#949ba4]">Mətn Kanalları</span>
+              <button id="addTextChannelBtn" data-i18n-title="createTextChannel" title="Mətn kanalı yarat" class="text-[#949ba4] hover:text-white p-0.5 rounded">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div id="textChannelList" class="space-y-0.5"></div>
+          </div>
+
+          <!-- Voice Channels -->
+          <div>
+            <div class="flex items-center justify-between px-1.5 mb-1">
+              <span data-i18n="voiceChannels" class="text-[11px] font-bold uppercase tracking-wider text-[#949ba4]">Səs Kanalları</span>
+              <button id="addVoiceChannelBtn" data-i18n-title="createVoiceChannel" title="Səs kanalı yarat" class="text-[#949ba4] hover:text-white p-0.5 rounded">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div id="voiceChannelList" class="space-y-0.5"></div>
+          </div>
+
+          <!-- Active Room Actions -->
+          <div class="px-1.5 pt-2 border-t border-white/5 space-y-1.5">
+            <button id="inviteBtnSidebar" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-white text-xs font-semibold transition-colors">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span data-i18n="inviteFriend">Dostunu Dəvət Et</span>
+            </button>
+            <button id="joinCodeBtnSidebar" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#383a40] hover:bg-[#43464d] text-[#dbdee1] text-xs font-medium transition-colors">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              <span data-i18n="joinRoomCode">Kodla Otağa Qoşul</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Voice Connection Active Bar -->
+        <div id="voiceConnectedBar" class="hidden px-3 py-2 bg-[#232428] border-t border-white/5">
+          <div class="flex items-center justify-between">
+            <button id="returnToVoiceStageBtn" class="min-w-0 text-left group">
+              <div class="flex items-center gap-1.5 text-[#23a559] text-xs font-semibold">
+                <i data-lucide="signal" class="w-3.5 h-3.5 shrink-0"></i>
+                <span data-i18n="voiceConnected" class="truncate">Səsə Qoşuldu</span>
+              </div>
+              <div id="connectedChannelLabel" class="text-[11px] text-[#949ba4] group-hover:text-white truncate">Ümumi Otaq</div>
+            </button>
+            <button id="disconnectVoiceBtn" data-i18n-title="disconnect" title="Kanaldan çıx" class="p-1.5 rounded-md text-[#b5bac1] hover:text-white hover:bg-[#da373c]/20 transition-colors">
+              <i data-lucide="phone-off" class="w-4 h-4 text-[#da373c]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom User Profile Panel (Click opens Profile Popover Card!) -->
+        <div class="h-14 px-2 bg-[#232428] border-t border-black/30 flex items-center gap-1.5 shrink-0">
+          <button id="profilePopoverTrigger" class="flex items-center gap-2 min-w-0 flex-1 p-1 rounded-lg hover:bg-[#35373c] transition-colors text-left">
+            <div id="userAvatarSmall" class="relative w-9 h-9 rounded-full bg-[#5865f2] flex items-center justify-center font-bold text-sm text-white shrink-0 overflow-visible">
+              <img id="userAvatarSmallImg" src="" alt="" class="hidden w-9 h-9 rounded-full object-cover" />
+              <span id="userInitials">RA</span>
+              <span id="userStatusDotSmall" class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#23a559] border-[2.5px] border-[#232428]"></span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="displayUserName" class="text-xs font-semibold text-white truncate">Rahim</div>
+              <div id="displayUserHandle" class="text-[10px] text-[#949ba4] truncate">@rahim</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button id="miniMicBtn" data-i18n-title="toggleMic" title="Mikrofon" class="p-1.5 rounded hover:bg-[#383a40] text-[#b5bac1] hover:text-white transition-colors">
+              <i data-lucide="mic-off" class="w-4 h-4 text-[#da373c]"></i>
+            </button>
+            <button id="miniDeafenBtn" data-i18n-title="deafen" title="Deafen" class="p-1.5 rounded hover:bg-[#383a40] text-[#b5bac1] hover:text-white transition-colors">
+              <i data-lucide="headphones" class="w-4 h-4"></i>
+            </button>
+            <button id="openSettingsBtn" data-i18n-title="settings" title="Ayarlar" class="p-1.5 rounded hover:bg-[#383a40] text-[#b5bac1] hover:text-white transition-colors">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Floating Profile Popover Card (Discord Style) -->
+    <div id="profilePopover" class="fixed bottom-16 left-3 sm:left-[76px] z-50 w-[300px] max-w-[92vw] rounded-2xl bg-[#18191c] border border-white/10 shadow-2xl overflow-hidden hidden">
+      <!-- Banner -->
+      <div id="popoverBanner" class="h-20 w-full bg-[#5865f2] relative"></div>
+      <!-- Avatar + Custom Status Bubble -->
+      <div class="px-4 pb-4 relative">
+        <div class="flex items-end gap-3 -mt-10 mb-2.5">
+          <div class="relative w-20 h-20 rounded-full border-[5px] border-[#18191c] bg-[#5865f2] flex items-center justify-center text-2xl font-bold text-white shrink-0">
+            <img id="popoverAvatarImg" src="" alt="" class="hidden w-full h-full rounded-full object-cover" />
+            <span id="popoverInitials">RA</span>
+            <span id="popoverStatusDot" class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-[#23a559] border-[3.5px] border-[#18191c]"></span>
+          </div>
+          <!-- Thought bubble custom status -->
+          <button id="quickStatusBubbleBtn" class="flex-1 min-w-0 mb-1 px-3 py-1.5 rounded-2xl bg-[#2b2d31] hover:bg-[#35373c] border border-white/10 text-left text-[11px] text-[#dbdee1] transition-colors truncate" title="Statusu dəyiş">
+            <span id="popoverCustomStatus" class="italic text-[#b5bac1]">+ Status əlavə et...</span>
+          </button>
+        </div>
+
+        <!-- Name, Handle & Badges -->
+        <div class="mb-2">
+          <div id="popoverDisplayName" class="text-lg font-extrabold text-white leading-tight">Rahim</div>
+          <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            <span id="popoverUsername" class="text-xs text-[#b5bac1]">@rahim</span>
+            <span class="text-[#4e5058]">•</span>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#232428] border border-white/10 text-[10px] font-semibold text-[#9ea8ff]">
+              <i data-lucide="zap" class="w-3 h-3 text-[#f0b232]"></i> Noxis
+            </span>
+          </div>
+        </div>
+
+        <!-- Bio -->
+        <p id="popoverBio" class="text-xs text-[#dbdee1] leading-relaxed mb-3 break-words">Audentes Fortuna Iuvat!</p>
+
+        <!-- Action Menu Box -->
+        <div class="rounded-xl bg-[#232428] border border-white/5 divide-y divide-white/5 overflow-hidden text-xs">
+          <button id="popoverEditProfileBtn" class="w-full px-3 py-2.5 flex items-center gap-2.5 text-[#dbdee1] hover:bg-[#35373c] hover:text-white transition-colors">
+            <i data-lucide="pencil" class="w-4 h-4 text-[#b5bac1]"></i>
+            <span data-i18n="editProfile" class="font-medium">Profili Redaktə Et</span>
+          </button>
+
+          <!-- Status Selector Row -->
+          <div>
+            <button id="popoverStatusToggleBtn" class="w-full px-3 py-2.5 flex items-center justify-between text-[#dbdee1] hover:bg-[#35373c] hover:text-white transition-colors">
+              <span class="flex items-center gap-2.5">
+                <span id="popoverMenuStatusDot" class="w-3 h-3 rounded-full bg-[#23a559]"></span>
+                <span id="popoverMenuStatusText" class="font-medium">Onlayn</span>
+              </span>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-[#949ba4]"></i>
+            </button>
+            <div id="statusPickerSubmenu" class="hidden bg-[#1e1f22] px-2 py-1.5 space-y-0.5 border-t border-white/5">
+              <button data-set-status="online" class="w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[#dbdee1] hover:bg-[#35373c]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#23a559]"></span>
+                <span data-i18n="statusOnline">Onlayn</span>
+              </button>
+              <button data-set-status="idle" class="w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[#dbdee1] hover:bg-[#35373c]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#f0b232]"></span>
+                <span data-i18n="statusIdle">Boşda</span>
+              </button>
+              <button data-set-status="dnd" class="w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[#dbdee1] hover:bg-[#35373c]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#da373c]"></span>
+                <span data-i18n="statusDnd">Narahat etmə</span>
+              </button>
+              <button data-set-status="invisible" class="w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[#dbdee1] hover:bg-[#35373c]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#80848e]"></span>
+                <span data-i18n="statusInvisible">Görünməz</span>
+              </button>
+            </div>
+          </div>
+
+          <button id="popoverOpenSettingsBtn" class="w-full px-3 py-2.5 flex items-center justify-between text-[#dbdee1] hover:bg-[#35373c] hover:text-white transition-colors">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="settings" class="w-4 h-4 text-[#b5bac1]"></i>
+              <span data-i18n="accountAndSettings" class="font-medium">Hesab və Ayarlar</span>
+            </span>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-[#949ba4]"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Area -->
+    <main class="flex-1 flex flex-col min-w-0 bg-[#111214] relative">
+
+      <!-- Top Channel Header -->
+      <header class="h-12 px-3 sm:px-4 bg-[#2b2d31] border-b border-black/25 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="openLeftSidebarBtn" class="lg:hidden p-1.5 rounded-md text-[#b5bac1] hover:text-white hover:bg-[#383a40]">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <span id="activeChannelIconWrap" class="text-[#949ba4] shrink-0">
+            <i data-lucide="volume-2" class="w-5 h-5"></i>
+          </span>
+          <h1 id="activeChannelTitle" class="font-bold text-sm sm:text-[15px] text-white truncate">Ümumi Otaq</h1>
+          <span id="roomCodeBadge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono bg-[#1e1f22] text-[#b5bac1] px-2 py-0.5 rounded border border-white/10 cursor-pointer hover:text-white" data-i18n-title="copyCode" title="Kodu kopyala">
+            <span id="roomCodeText">----</span>
+            <i data-lucide="copy" class="w-3 h-3"></i>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="qualityBadge" class="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-md bg-[#5865f2]/15 text-[#9ea8ff] border border-[#5865f2]/30">
+            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+            <span id="qualityBadgeText">4K • 60 FPS</span>
+          </span>
+          <button id="toggleSoundboardBtn" data-i18n-title="soundboard" title="Effektlər" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#383a40] hover:bg-[#474a52] text-[#f2f3f5] text-xs font-medium transition-colors">
+            <i data-lucide="music" class="w-4 h-4 text-[#f0b232]"></i>
+            <span data-i18n="effectsBtn" class="hidden sm:inline">Effektlər</span>
+          </button>
+          <button id="toggleChatBtn" data-i18n-title="chatBtn" title="Çat" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#383a40] hover:bg-[#474a52] text-[#f2f3f5] text-xs font-medium transition-colors">
+            <i data-lucide="message-square" class="w-4 h-4"></i>
+            <span data-i18n="chatBtn" class="hidden sm:inline">Çat</span>
+            <span id="chatUnreadDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#da373c]"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: VOICE STAGE VIEW -->
+      <div id="voiceStageView" class="flex-1 flex flex-col min-h-0 p-3 sm:p-4 gap-3 overflow-y-auto">
+
+        <!-- Featured Screen Share Stage -->
+        <div id="screenShareStage" class="hidden relative w-full rounded-xl bg-black border border-white/10 overflow-hidden shadow-2xl shrink-0">
+          <div class="relative w-full aspect-video max-h-[58vh] bg-black flex items-center justify-center">
+            <video id="featuredScreenVideo" autoplay playsinline class="w-full h-full object-contain"></video>
+            <div class="absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none">
+              <span class="px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-sm text-xs font-semibold text-white flex items-center gap-1.5 border border-white/15">
+                <span class="w-2 h-2 rounded-full bg-[#da373c] pulse-dot"></span>
+                <span id="screenSharerLabel">Ekran Paylaşımı</span>
+              </span>
+              <span id="liveStreamStats" class="px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-sm text-[11px] font-mono text-[#23a559] border border-[#23a559]/30">
+                3840×2160 • 60 FPS
+              </span>
+            </div>
+            <div class="absolute top-3 right-3 flex items-center gap-1.5">
+              <button id="changeScreenQualityBtn" data-i18n="qualityBtn" class="hidden px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-black/95 text-white text-xs font-semibold border border-white/15 transition-colors">Keyfiyyət</button>
+              <button id="fullscreenScreenBtn" data-i18n-title="fullscreen" title="Tam Ekran" class="p-2 rounded-lg bg-black/70 hover:bg-black/90 text-white border border-white/15 transition-colors">
+                <i data-lucide="maximize" class="w-4 h-4"></i>
+              </button>
+              <button id="stopScreenFromStageBtn" data-i18n="stopBtn" class="hidden px-2.5 py-1.5 rounded-lg bg-[#da373c] hover:bg-[#b82d31] text-white text-xs font-semibold transition-colors">Dayandır</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Participant Video / Voice Grid -->
+        <div id="participantGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 flex-1 content-start"></div>
+
+        <!-- Soundboard Drawer -->
+        <section id="soundboardPanel" class="hidden rounded-xl bg-[#2b2d31] border border-white/10 p-3 sm:p-4 shadow-xl shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-[#f0b232]/15 text-[#f0b232] flex items-center justify-center">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 data-i18n="soundboardTitle" class="text-sm font-bold text-white leading-tight">Səs Effektləri Paneli</h2>
+                <p data-i18n="soundboardDesc" class="text-[11px] text-[#949ba4]">Effektlər həm sənə, həm də mikrofon axını ilə dostuna ötürülür (1–8)</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 bg-[#1e1f22] px-2.5 py-1 rounded-lg border border-white/5">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5 text-[#949ba4]"></i>
+                <input id="soundboardVolume" type="range" min="0" max="100" value="80" class="w-20 h-1.5" />
+                <span id="soundboardVolumeVal" class="text-[11px] font-mono text-[#b5bac1] w-8 text-right">80%</span>
+              </div>
+              <label class="cursor-pointer flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-white text-xs font-semibold transition-colors">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span data-i18n="addSound">Səs Əlavə Et</span>
+                <input id="uploadSoundInput" type="file" accept="audio/*" class="hidden" />
+              </label>
+              <button id="stopAllSoundsBtn" data-i18n="stopBtn" class="px-2.5 py-1.5 rounded-lg bg-[#da373c]/20 hover:bg-[#da373c]/35 text-[#ff7b7f] text-xs font-semibold transition-colors">Dayandır</button>
+            </div>
+          </div>
+          <div id="soundboardGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2"></div>
+        </section>
+
+      </div>
+
+      <!-- VIEW 2: FULL TEXT CHANNEL VIEW -->
+      <div id="textChannelView" class="hidden flex-1 flex flex-col min-h-0 bg-[#313338]">
+        <div id="mainTextMessages" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 select-text"></div>
+        <form id="mainTextForm" class="p-3 sm:p-4 border-t border-black/20 bg-[#2b2d31]/50">
+          <div class="flex items-center gap-2 bg-[#383a40] rounded-xl px-4 py-2.5 border border-white/5">
+            <input id="mainTextInput" type="text" placeholder="#ümumi-çat..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-[#949ba4] focus:outline-none" />
+            <button type="submit" class="p-1.5 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-white transition-colors">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Bottom Media Control Dock (Icon-only!) -->
+      <div class="px-3 py-3 bg-[#1e1f22]/95 border-t border-white/5 flex items-center justify-center gap-3 shrink-0 relative">
+        <button id="toggleMicBtn" data-i18n-title="toggleMic" title="Mikrofon" aria-label="Mikrofon" class="relative w-12 h-12 rounded-full flex items-center justify-center bg-[#da373c]/20 border border-[#da373c]/40 text-[#ff9ea1] hover:brightness-110 transition-all">
+          <i id="micIcon" data-lucide="mic-off" class="w-5 h-5"></i>
+          <span id="micActiveRing" class="hidden absolute -bottom-1 w-6 h-1 bg-[#23a559] rounded-full"></span>
+        </button>
+
+        <button id="toggleCamBtn" data-i18n-title="toggleCam" title="Kamera" aria-label="Kamera" class="w-12 h-12 rounded-full flex items-center justify-center bg-[#313338] hover:bg-[#3f4147] text-white border border-white/5 transition-all">
+          <i id="camIcon" data-lucide="video-off" class="w-5 h-5"></i>
+        </button>
+
+        <button id="toggleScreenBtn" data-i18n-title="screenShare" title="Ekran Paylaş" aria-label="Ekran paylaşımı" class="w-12 h-12 rounded-full flex items-center justify-center bg-[#5865f2] hover:bg-[#4752c4] text-white shadow-lg shadow-[#5865f2]/25 transition-all">
+          <i id="screenIcon" data-lucide="monitor-up" class="w-5 h-5"></i>
+        </button>
+
+        <button id="dockSoundboardBtn" data-i18n-title="soundboard" title="Səs Effektləri" aria-label="Səs effektləri" class="w-12 h-12 rounded-full flex items-center justify-center bg-[#313338] hover:bg-[#3f4147] text-[#f0b232] border border-white/5 transition-all">
+          <i data-lucide="music" class="w-5 h-5"></i>
+        </button>
+
+        <button id="dockSettingsBtn" data-i18n-title="settings" title="Ayarlar" aria-label="Ayarlar" class="w-12 h-12 rounded-full flex items-center justify-center bg-[#313338] hover:bg-[#3f4147] text-[#b5bac1] hover:text-white border border-white/5 transition-all">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        </button>
+
+        <div id="pttBadge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f0b232]/15 border border-[#f0b232]/40 text-[#f0b232] text-xs font-semibold">
+          <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
+          <span id="pttBadgeText">SPACE</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Quick Side Chat -->
+    <aside id="chatSidebar" class="fixed lg:static inset-y-0 right-0 z-40 w-80 max-w-[85vw] bg-[#2b2d31] border-l border-black/25 flex flex-col transition-transform duration-200 translate-x-full lg:translate-x-0 hidden">
+      <div class="h-12 px-4 flex items-center justify-between border-b border-black/25 shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="hash" class="w-4 h-4 text-[#949ba4]"></i>
+          <span data-i18n="quickChat" class="font-bold text-sm text-white">Sürətli Çat</span>
+        </div>
+        <button id="closeChatBtn" class="text-[#b5bac1] hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-3 space-y-3 text-sm select-text"></div>
+      <form id="chatForm" class="p-3 border-t border-black/25">
+        <div class="flex items-center gap-2 bg-[#383a40] rounded-lg px-3 py-2">
+          <input id="chatInput" type="text" data-i18n-placeholder="typeMessage" placeholder="Mesaj yazın..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-[#949ba4] focus:outline-none" />
+          <button type="submit" class="text-[#5865f2] hover:text-[#7984f5] p-1">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </form>
+    </aside>
+
+  </div>
+
+  <!-- ================= FULL-SCREEN DISCORD-STYLE SETTINGS OVERLAY ================= -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-[#0b0c0e] text-[#f2f3f5] flex-col md:flex-row overflow-hidden">
+
+    <!-- Settings Left Navigation -->
+    <div class="w-full md:w-64 lg:w-72 bg-[#111214] border-b md:border-b-0 md:border-r border-white/10 flex flex-col shrink-0">
+      <!-- Top Mini User Block -->
+      <div class="p-4 flex items-center justify-between border-b border-white/5">
+        <button id="settingsNavProfileBtn" class="flex items-center gap-3 min-w-0 text-left group">
+          <div class="relative w-10 h-10 rounded-full bg-[#5865f2] flex items-center justify-center font-bold text-sm text-white shrink-0">
+            <img id="settingsSidebarAvatarImg" src="" alt="" class="hidden w-10 h-10 rounded-full object-cover" />
+            <span id="settingsSidebarInitials">RA</span>
+          </div>
+          <div class="min-w-0">
+            <div id="settingsSidebarName" class="text-sm font-bold text-white truncate">Rahim</div>
+            <div class="text-[11px] text-[#949ba4] group-hover:text-white flex items-center gap-1">
+              <span data-i18n="editProfile">Profili Redaktə Et</span>
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+            </div>
+          </div>
+        </button>
+        <button id="closeSettingsMobileBtn" class="md:hidden p-2 rounded-lg bg-[#232428] text-[#b5bac1] hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Search Box -->
+      <div class="px-3 pt-3 pb-2">
+        <div class="flex items-center gap-2 bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-1.5">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-[#949ba4]"></i>
+          <input id="settingsSearchInput" type="text" data-i18n-placeholder="searchSettings" placeholder="Axtar..." class="bg-transparent text-xs text-white placeholder-[#949ba4] focus:outline-none w-full" />
+        </div>
+      </div>
+
+      <!-- Navigation List -->
+      <nav id="settingsNavList" class="flex md:flex-col overflow-x-auto md:overflow-y-auto px-2 pb-3 md:py-2 gap-1 shrink-0 md:flex-1">
+        <button data-settings-tab="account" class="settings-nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#232428] text-white shrink-0">
+          <i data-lucide="user" class="w-4 h-4"></i>
+          <span data-i18n="navAccount">Hesab</span>
+        </button>
+        <button data-settings-tab="profile" class="settings-nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:bg-[#1e1f22] hover:text-white shrink-0">
+          <i data-lucide="id-card" class="w-4 h-4"></i>
+          <span data-i18n="navProfile">Profil</span>
+        </button>
+        <button data-settings-tab="audio" class="settings-nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:bg-[#1e1f22] hover:text-white shrink-0">
+          <i data-lucide="mic" class="w-4 h-4"></i>
+          <span data-i18n="navAudio">Səs</span>
+        </button>
+        <button data-settings-tab="video" class="settings-nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:bg-[#1e1f22] hover:text-white shrink-0">
+          <i data-lucide="monitor" class="w-4 h-4"></i>
+          <span data-i18n="navVideo">Kamera & 4K60</span>
+        </button>
+        <button data-settings-tab="language" class="settings-nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:bg-[#1e1f22] hover:text-white shrink-0">
+          <i data-lucide="languages" class="w-4 h-4"></i>
+          <span data-i18n="navLanguage">Dil (Language)</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Settings Right Content Area -->
+    <div class="flex-1 flex flex-col min-h-0 bg-[#0b0c0e]">
+      <!-- Top Bar -->
+      <div class="h-14 px-6 border-b border-white/10 flex items-center justify-between shrink-0">
+        <h2 id="settingsHeaderTitle" class="text-base font-bold text-white">Hesab</h2>
+        <button id="closeSettingsModal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e1f22] hover:bg-[#2b2d31] border border-white/10 text-xs font-semibold text-[#dbdee1] hover:text-white transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+          <span>ESC</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Panes -->
+      <div class="flex-1 overflow-y-auto p-5 sm:p-8">
+        <div class="max-w-3xl mx-auto space-y-6">
+
+          <!-- TAB 1: ACCOUNT (Matching Screenshot 1) -->
+          <div id="settingsTabAccount" class="space-y-6">
+            <div>
+              <h3 data-i18n="accountInfoTitle" class="text-xl font-bold text-white mb-1">Hesab Məlumatları</h3>
+              <p data-i18n="accountInfoSub" class="text-xs text-[#949ba4]">İstifadəçi adı, e-poçt və əlaqə məlumatlarını buradan yeniləyə bilərsən.</p>
+            </div>
+
+            <div class="rounded-2xl bg-[#141518] border border-white/10 divide-y divide-white/5 overflow-hidden">
+              <!-- Username Row -->
+              <div class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div data-i18n="labelUsername" class="text-xs font-semibold text-[#949ba4]">İstifadəçi Adı</div>
+                  <div id="accUsernameVal" class="text-sm font-medium text-white mt-0.5">rahim</div>
+                </div>
+                <button data-edit-field="username" data-i18n="editBtn" class="px-4 py-1.5 rounded-lg bg-[#232428] hover:bg-[#35373c] border border-white/10 text-xs font-semibold text-white transition-colors">Redaktə et</button>
+              </div>
+
+              <!-- Email Row -->
+              <div class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div data-i18n="labelEmail" class="text-xs font-semibold text-[#949ba4]">E-poçt</div>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span id="accEmailVal" class="text-sm font-medium text-white">**********@gmail.com</span>
+                    <button id="toggleRevealEmailBtn" data-i18n="showBtn" class="text-xs font-semibold text-[#7984f5] hover:underline">Göstər</button>
+                  </div>
+                </div>
+                <button data-edit-field="email" data-i18n="editBtn" class="px-4 py-1.5 rounded-lg bg-[#232428] hover:bg-[#35373c] border border-white/10 text-xs font-semibold text-white transition-colors">Redaktə et</button>
+              </div>
+
+              <!-- Phone Row -->
+              <div class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div data-i18n="labelPhone" class="text-xs font-semibold text-[#949ba4]">Telefon Nömrəsi</div>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span id="accPhoneVal" class="text-sm font-medium text-white">*********0000</span>
+                    <button id="toggleRevealPhoneBtn" data-i18n="showBtn" class="text-xs font-semibold text-[#7984f5] hover:underline">Göstər</button>
+                  </div>
+                </div>
+                <button data-edit-field="phone" data-i18n="editBtn" class="px-4 py-1.5 rounded-lg bg-[#232428] hover:bg-[#35373c] border border-white/10 text-xs font-semibold text-white transition-colors">Redaktə et</button>
+              </div>
+            </div>
+
+            <!-- Inline Field Editor Box (hidden until clicking Edit) -->
+            <form id="accountInlineEditForm" class="hidden rounded-2xl bg-[#18191d] border border-[#5865f2]/40 p-4 space-y-3">
+              <div id="accountInlineEditLabel" class="text-xs font-bold uppercase text-[#9ea8ff]">Redaktə et</div>
+              <div class="flex flex-wrap gap-2">
+                <input id="accountInlineEditInput" type="text" required class="flex-1 min-w-[200px] bg-[#0b0c0e] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5865f2]" />
+                <button type="submit" data-i18n="saveBtn" class="px-4 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white">Yadda Saxla</button>
+                <button type="button" id="cancelAccountInlineEdit" data-i18n="cancelBtn" class="px-3.5 py-2 rounded-lg bg-[#232428] hover:bg-[#35373c] text-xs font-semibold text-[#dbdee1]">Ləğv et</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- TAB 2: PROFILE EDITOR + LIVE CARD PREVIEW -->
+          <div id="settingsTabProfile" class="hidden space-y-6">
+            <div>
+              <h3 data-i18n="profileTitle" class="text-xl font-bold text-white mb-1">Profil Fərdiləşdirməsi</h3>
+              <p data-i18n="profileSub" class="text-xs text-[#949ba4]">Profil şəkli, banner rəngi, bio və statusunu dəyiş — dəyişikliklər dərhal saxlanılır.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <!-- Editor Form -->
+              <div class="space-y-4 bg-[#141518] p-5 rounded-2xl border border-white/10">
+                <div>
+                  <label data-i18n="avatarLabel" class="block text-xs font-semibold text-[#b5bac1] mb-2">Profil Şəkli (Avatar)</label>
+                  <div class="flex items-center gap-2.5 flex-wrap">
+                    <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors">
+                      <i data-lucide="image-plus" class="w-4 h-4"></i>
+                      <span data-i18n="uploadAvatarBtn">Şəkil Yüklə</span>
+                      <input id="avatarUploadInput" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" id="removeAvatarBtn" data-i18n="removeAvatarBtn" class="px-3 py-2 rounded-lg bg-[#232428] hover:bg-[#35373c] text-xs font-medium text-[#dbdee1] transition-colors">Şəkli Sil</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label data-i18n="bannerColorLabel" class="block text-xs font-semibold text-[#b5bac1] mb-2">Banner Rəngi</label>
+                  <div id="bannerColorSwatches" class="flex items-center gap-2 flex-wrap">
+                    <button type="button" data-banner="#5865f2" class="w-8 h-8 rounded-full bg-[#5865f2] border-2 border-white"></button>
+                    <button type="button" data-banner="#8b5cf6" class="w-8 h-8 rounded-full bg-[#8b5cf6] border-2 border-transparent"></button>
+                    <button type="button" data-banner="#23a559" class="w-8 h-8 rounded-full bg-[#23a559] border-2 border-transparent"></button>
+                    <button type="button" data-banner="#e11d48" class="w-8 h-8 rounded-full bg-[#e11d48] border-2 border-transparent"></button>
+                    <button type="button" data-banner="#d97706" class="w-8 h-8 rounded-full bg-[#d97706] border-2 border-transparent"></button>
+                    <button type="button" data-banner="#c8bfb0" class="w-8 h-8 rounded-full bg-[#c8bfb0] border-2 border-transparent"></button>
+                    <button type="button" data-banner="#1f2937" class="w-8 h-8 rounded-full bg-[#1f2937] border-2 border-transparent"></button>
+                  </div>
+                </div>
+
+                <div>
+                  <label data-i18n="displayNameLabel" class="block text-xs font-semibold text-[#b5bac1] mb-1">Görünən Ad</label>
+                  <input id="profDisplayNameInput" type="text" maxlength="24" class="w-full bg-[#0b0c0e] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5865f2]" />
+                </div>
+
+                <div>
+                  <label data-i18n="customStatusLabel" class="block text-xs font-semibold text-[#b5bac1] mb-1">Xüsusi Status (Düşüncə balonu)</label>
+                  <input id="profCustomStatusInput" type="text" maxlength="60" class="w-full bg-[#0b0c0e] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5865f2]" />
+                </div>
+
+                <div>
+                  <label data-i18n="bioLabel" class="block text-xs font-semibold text-[#b5bac1] mb-1">Haqqımda (Bio)</label>
+                  <textarea id="profBioInput" rows="3" maxlength="160" class="w-full bg-[#0b0c0e] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5865f2] resize-none"></textarea>
+                </div>
+
+                <button type="button" id="saveProfileBtn" data-i18n="saveProfileBtn" class="w-full py-2.5 rounded-lg bg-[#23a559] hover:bg-[#1d8a49] text-xs font-bold text-white transition-colors">Profili Yadda Saxla</button>
+              </div>
+
+              <!-- Live Preview Card -->
+              <div class="rounded-2xl bg-[#18191c] border border-white/10 overflow-hidden shadow-2xl">
+                <div id="previewBanner" class="h-24 w-full bg-[#5865f2]"></div>
+                <div class="px-4 pb-5">
+                  <div class="flex items-end gap-3 -mt-10 mb-3">
+                    <div class="relative w-20 h-20 rounded-full border-[5px] border-[#18191c] bg-[#5865f2] flex items-center justify-center text-2xl font-bold text-white shrink-0">
+                      <img id="previewAvatarImg" src="" alt="" class="hidden w-full h-full rounded-full object-cover" />
+                      <span id="previewInitials">RA</span>
+                      <span id="previewStatusDot" class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-[#23a559] border-[3.5px] border-[#18191c]"></span>
+                    </div>
+                    <div id="previewCustomStatus" class="flex-1 min-w-0 mb-1 px-3 py-1.5 rounded-2xl bg-[#2b2d31] border border-white/10 text-[11px] text-[#dbdee1] truncate">Status...</div>
+                  </div>
+                  <div id="previewDisplayName" class="text-lg font-extrabold text-white">Rahim</div>
+                  <div id="previewUsername" class="text-xs text-[#b5bac1] mb-2">@rahim</div>
+                  <p id="previewBio" class="text-xs text-[#dbdee1] leading-relaxed">Audentes Fortuna Iuvat!</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: AUDIO SETTINGS -->
+          <div id="settingsTabAudio" class="hidden space-y-5">
+            <h3 data-i18n="audioSettingsTitle" class="text-xl font-bold text-white">Səs Ayarları</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label data-i18n="inputDevice" class="block text-xs font-semibold uppercase tracking-wide text-[#b5bac1] mb-1.5">Giriş Cihazı (Mikrofon)</label>
+                <select id="audioInputSelect" class="w-full bg-[#141518] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5865f2]"></select>
+              </div>
+              <div>
+                <label data-i18n="outputDevice" class="block text-xs font-semibold uppercase tracking-wide text-[#b5bac1] mb-1.5">Çıxış Cihazı (Səsgücləndirici)</label>
+                <select id="audioOutputSelect" class="w-full bg-[#141518] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#5865f2]"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-[#141518] p-4 rounded-xl border border-white/10">
+                <div class="flex justify-between text-xs mb-2">
+                  <span data-i18n="micGain" class="font-medium text-[#dbdee1]">Mikrofon Gücü (Gain)</span>
+                  <span id="micGainVal" class="font-mono text-[#9ea8ff]">100%</span>
+                </div>
+                <input id="micGainSlider" type="range" min="0" max="200" value="100" class="w-full" />
+              </div>
+              <div class="bg-[#141518] p-4 rounded-xl border border-white/10">
+                <div class="flex justify-between text-xs mb-2">
+                  <span data-i18n="masterVolume" class="font-medium text-[#dbdee1]">Ümumi Çıxış Səsi</span>
+                  <span id="masterVolumeVal" class="font-mono text-[#9ea8ff]">100%</span>
+                </div>
+                <input id="masterVolumeSlider" type="range" min="0" max="150" value="100" class="w-full" />
+              </div>
+            </div>
+
+            <div class="bg-[#141518] rounded-xl border border-white/10 divide-y divide-white/5">
+              <label class="flex items-center justify-between p-4 cursor-pointer">
+                <div>
+                  <div data-i18n="noiseSuppression" class="font-medium text-white text-sm">Səs-küy Azaldılması</div>
+                  <div data-i18n="noiseSuppressionDesc" class="text-xs text-[#949ba4]">Klaviatura və fon səslərini avtomatik filtrləyir</div>
+                </div>
+                <input id="noiseSuppressionToggle" type="checkbox" checked class="w-4 h-4 accent-[#5865f2]" />
+              </label>
+              <label class="flex items-center justify-between p-4 cursor-pointer">
+                <div>
+                  <div data-i18n="echoCancellation" class="font-medium text-white text-sm">Exo Ləğvi</div>
+                  <div data-i18n="echoCancellationDesc" class="text-xs text-[#949ba4]">Səsgücləndiricidən gələn əks-sədanı bloklayır</div>
+                </div>
+                <input id="echoCancellationToggle" type="checkbox" checked class="w-4 h-4 accent-[#5865f2]" />
+              </label>
+              <label class="flex items-center justify-between p-4 cursor-pointer">
+                <div>
+                  <div data-i18n="autoGain" class="font-medium text-white text-sm">Avtomatik Səs Tənzimləmə (AGC)</div>
+                  <div data-i18n="autoGainDesc" class="text-xs text-[#949ba4]">Danışıq səviyyəsini sabit saxlayır</div>
+                </div>
+                <input id="autoGainToggle" type="checkbox" checked class="w-4 h-4 accent-[#5865f2]" />
+              </label>
+              <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div data-i18n="pttLabel" class="font-medium text-white text-sm">Bas-Danış (Push-to-Talk)</div>
+                  <div data-i18n="pttDesc" class="text-xs text-[#949ba4]">Yalnız seçilmiş düyməni basanda səs gedir</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <select id="pttKeySelect" class="bg-[#0b0c0e] border border-white/10 rounded-md px-2 py-1 text-xs text-white">
+                    <option value="Space">SPACE</option>
+                    <option value="KeyV">V</option>
+                    <option value="KeyT">T</option>
+                  </select>
+                  <input id="pttToggle" type="checkbox" class="w-4 h-4 accent-[#5865f2]" />
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-[#141518] p-4 rounded-xl border border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex-1 min-w-[180px]">
+                <div data-i18n="micTestLabel" class="text-xs font-semibold text-white mb-1.5">Mikrofon Yoxlaması</div>
+                <div class="w-full h-2.5 bg-[#232428] rounded-full overflow-hidden">
+                  <div id="settingsMicBar" class="h-full bg-gradient-to-r from-[#23a559] via-[#f0b232] to-[#da373c] w-0 transition-all duration-75"></div>
+                </div>
+              </div>
+              <button id="micLoopbackBtn" data-i18n="listenSelfBtn" class="px-3.5 py-2 rounded-lg bg-[#232428] hover:bg-[#35373c] text-xs font-semibold text-white transition-colors">Öz Səsimi Dinlə</button>
+            </div>
+
+            <div class="flex justify-end gap-2">
+              <button id="refreshDevicesBtn" data-i18n="refreshDevices" class="px-4 py-2 rounded-lg bg-[#232428] hover:bg-[#35373c] text-xs font-semibold text-white">Cihazları Yenilə</button>
+              <button id="saveAudioSettingsBtn" data-i18n="saveBtn" class="px-4 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white">Yadda Saxla</button>
+            </div>
+          </div>
+
+          <!-- TAB 4: VIDEO & 4K60 SCREEN SETTINGS -->
+          <div id="settingsTabVideo" class="hidden space-y-5">
+            <h3 data-i18n="videoSettingsTitle" class="text-xl font-bold text-white">Kamera və 4K60 Ekran</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label data-i18n="cameraDevice" class="block text-xs font-semibold uppercase tracking-wide text-[#b5bac1] mb-1.5">Kamera Cihazı</label>
+                <select id="videoInputSelect" class="w-full bg-[#141518] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></select>
+              </div>
+              <div>
+                <label data-i18n="cameraQuality" class="block text-xs font-semibold uppercase tracking-wide text-[#b5bac1] mb-1.5">Kamera Keyfiyyəti</label>
+                <select id="camQualitySelect" class="w-full bg-[#141518] border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
+                  <option value="480">480p SD</option>
+                  <option value="720" selected>720p HD (30 FPS)</option>
+                  <option value="1080">1080p Full HD (60 FPS)</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="flex items-center justify-between bg-[#141518] p-4 rounded-xl border border-white/10 cursor-pointer">
+              <div>
+                <div data-i18n="mirrorCam" class="font-medium text-white text-sm">Öz kameramı güzgü (Mirror) rejimində göstər</div>
+              </div>
+              <input id="mirrorCamToggle" type="checkbox" checked class="w-4 h-4 accent-[#5865f2]" />
+            </label>
+
+            <div class="bg-[#141518] p-5 rounded-2xl border border-[#5865f2]/30 space-y-4">
+              <div class="flex items-center justify-between">
+                <span data-i18n="screenShareParams" class="font-bold text-white text-sm">Ekran Paylaşımı Parametrləri</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#5865f2]/20 text-[#9ea8ff]">WebRTC Direct</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label data-i18n="resolution" class="block text-xs text-[#b5bac1] mb-1">Çözünürlük</label>
+                  <select id="screenResSelect" class="w-full bg-[#0b0c0e] border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
+                    <option value="1280x720">720p HD (1280×720)</option>
+                    <option value="1920x1080">1080p Full HD (1920×1080)</option>
+                    <option value="2560x1440">1440p 2K QHD (2560×1440)</option>
+                    <option value="3840x2160" selected>4K UHD (3840×2160)</option>
+                  </select>
+                </div>
+                <div>
+                  <label data-i18n="fpsLabel" class="block text-xs text-[#b5bac1] mb-1">Kadr Tezliyi (FPS)</label>
+                  <select id="screenFpsSelect" class="w-full bg-[#0b0c0e] border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
+                    <option value="30">30 FPS</option>
+                    <option value="60" selected>60 FPS</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span data-i18n="maxBitrate" class="text-[#dbdee1]">Maksimum Bitrate Limiti</span>
+                  <span id="bitrateVal" class="font-mono text-[#23a559]">20 Mbps</span>
+                </div>
+                <input id="screenBitrateSlider" type="range" min="2" max="35" value="20" class="w-full" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label data-i18n="optimizationPriority" class="block text-xs text-[#b5bac1] mb-1">Optimizasiya Prioriteti</label>
+                  <select id="degradationSelect" class="w-full bg-[#0b0c0e] border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
+                    <option value="maintain-framerate" selected>FPS (Gaming)</option>
+                    <option value="maintain-resolution">4K Detail (Code / Text)</option>
+                    <option value="balanced">Balanced</option>
+                  </select>
+                </div>
+                <label class="flex items-center justify-between bg-[#0b0c0e] px-3 py-2 rounded-lg border border-white/10 cursor-pointer self-end h-[38px]">
+                  <span data-i18n="shareSystemAudio" class="text-xs text-[#dbdee1]">Sistem səsini paylaş</span>
+                  <input id="screenAudioToggle" type="checkbox" checked class="w-4 h-4 accent-[#5865f2]" />
+                </label>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button id="saveVideoSettingsBtn" data-i18n="saveBtn" class="px-4 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white">Yadda Saxla</button>
+            </div>
+          </div>
+
+          <!-- TAB 5: LANGUAGE SWITCHER (AZ / TR / EN / RU) -->
+          <div id="settingsTabLanguage" class="hidden space-y-5">
+            <div>
+              <h3 data-i18n="languageTitle" class="text-xl font-bold text-white mb-1">İnterfeys Dili</h3>
+              <p data-i18n="languageSub" class="text-xs text-[#949ba4]">Seçdiyin dil bütün Noxis interfeysinə dərhal tətbiq olunur.</p>
+            </div>
+
+            <div id="languageCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" data-lang="az" class="lang-card p-4 rounded-2xl bg-[#141518] border border-white/10 hover:border-[#5865f2] flex items-center justify-between text-left transition-all">
+                <div class="flex items-center gap-3">
+                  <span class="text-2xl">🇦🇿</span>
+                  <div>
+                    <div class="text-sm font-bold text-white">Azərbaycan dili</div>
+                    <div class="text-xs text-[#949ba4]">Azerbaijani</div>
+                  </div>
+                </div>
+                <span class="lang-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></span>
+              </button>
+
+              <button type="button" data-lang="tr" class="lang-card p-4 rounded-2xl bg-[#141518] border border-white/10 hover:border-[#5865f2] flex items-center justify-between text-left transition-all">
+                <div class="flex items-center gap-3">
+                  <span class="text-2xl">🇹🇷</span>
+                  <div>
+                    <div class="text-sm font-bold text-white">Türkçe</div>
+                    <div class="text-xs text-[#949ba4]">Turkish</div>
+                  </div>
+                </div>
+                <span class="lang-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></span>
+              </button>
+
+              <button type="button" data-lang="en" class="lang-card p-4 rounded-2xl bg-[#141518] border border-white/10 hover:border-[#5865f2] flex items-center justify-between text-left transition-all">
+                <div class="flex items-center gap-3">
+                  <span class="text-2xl">🇬🇧</span>
+                  <div>
+                    <div class="text-sm font-bold text-white">English</div>
+                    <div class="text-xs text-[#949ba4]">English (US/UK)</div>
+                  </div>
+                </div>
+                <span class="lang-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></span>
+              </button>
+
+              <button type="button" data-lang="ru" class="lang-card p-4 rounded-2xl bg-[#141518] border border-white/10 hover:border-[#5865f2] flex items-center justify-between text-left transition-all">
+                <div class="flex items-center gap-3">
+                  <span class="text-2xl">🇷🇺</span>
+                  <div>
+                    <div class="text-sm font-bold text-white">Русский</div>
+                    <div class="text-xs text-[#949ba4]">Russian</div>
+                  </div>
+                </div>
+                <span class="lang-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= OTHER MODALS ================= -->
+
+  <!-- Screen Share Quality & FPS Picker Modal -->
+  <div id="screenShareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#2b2d31] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#232428] border-b border-white/5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[#5865f2]/20 text-[#9ea8ff] flex items-center justify-center">
+            <i data-lucide="monitor-up" class="w-4 h-4"></i>
+          </div>
+          <h2 data-i18n="screenQualityModalTitle" class="text-base font-bold text-white">Ekran Paylaşımı Keyfiyyəti</h2>
+        </div>
+        <button id="closeScreenShareModal" class="text-[#949ba4] hover:text-white p-1 rounded-lg hover:bg-white/5">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <div>
+          <label data-i18n="resolution" class="block text-xs font-bold uppercase tracking-wider text-[#b5bac1] mb-2">Çözünürlük</label>
+          <div id="pickerResGroup" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-res="1280x720" class="res-opt-btn px-3 py-2.5 rounded-xl bg-[#1e1f22] border border-white/10 text-xs font-semibold text-[#dbdee1]">720p</button>
+            <button type="button" data-res="1920x1080" class="res-opt-btn px-3 py-2.5 rounded-xl bg-[#1e1f22] border border-white/10 text-xs font-semibold text-[#dbdee1]">1080p</button>
+            <button type="button" data-res="2560x1440" class="res-opt-btn px-3 py-2.5 rounded-xl bg-[#1e1f22] border border-white/10 text-xs font-semibold text-[#dbdee1]">1440p</button>
+            <button type="button" data-res="3840x2160" class="res-opt-btn px-3 py-2.5 rounded-xl bg-[#5865f2] border border-[#5865f2] text-xs font-bold text-white">4K</button>
+          </div>
+        </div>
+
+        <div>
+          <label data-i18n="fpsLabel" class="block text-xs font-bold uppercase tracking-wider text-[#b5bac1] mb-2">Kadr Tezliyi (FPS)</label>
+          <div id="pickerFpsGroup" class="grid grid-cols-2 gap-2.5">
+            <button type="button" data-fps="30" class="fps-opt-btn px-4 py-2.5 rounded-xl bg-[#1e1f22] border border-white/10 text-xs font-semibold text-[#dbdee1]">30 FPS</button>
+            <button type="button" data-fps="60" class="fps-opt-btn px-4 py-2.5 rounded-xl bg-[#5865f2] border border-[#5865f2] text-xs font-bold text-white">60 FPS</button>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between bg-[#232428] px-3.5 py-3 rounded-xl border border-white/5 cursor-pointer">
+          <div>
+            <div data-i18n="shareSystemAudio" class="text-xs font-semibold text-white">Sistem səsini paylaş</div>
+            <div data-i18n="shareSystemAudioSub" class="text-[11px] text-[#949ba4]">Oyun və ya video səslərini də ötür</div>
+          </div>
+          <input id="pickerScreenAudioToggle" type="checkbox" checked class="w-4 h-4 accent-[#5865f2]" />
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" id="cancelScreenShareModal" data-i18n="cancelBtn" class="px-4 py-2 rounded-lg bg-[#383a40] hover:bg-[#474a52] text-xs font-semibold text-white">Ləğv et</button>
+          <button type="button" id="confirmStartScreenBtn" class="px-4 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+            <span data-i18n="startShareBtn">Paylaşımı Başlat</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Channel Modal -->
+  <div id="createChannelModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#2b2d31] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#232428] border-b border-white/5 flex items-center justify-between">
+        <h2 data-i18n="createChannel" class="text-base font-bold text-white">Yeni Kanal Yarat</h2>
+        <button id="closeCreateChannelModal" class="text-[#949ba4] hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="createChannelForm" class="p-5 space-y-4">
+        <div>
+          <label data-i18n="channelType" class="block text-xs font-semibold uppercase text-[#b5bac1] mb-1.5">Kanal Tipi</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#1e1f22] border border-white/10 cursor-pointer has-[:checked]:border-[#5865f2] has-[:checked]:bg-[#5865f2]/15">
+              <input type="radio" name="newChannelType" value="voice" checked class="accent-[#5865f2]" />
+              <i data-lucide="volume-2" class="w-4 h-4 text-[#b5bac1]"></i>
+              <span data-i18n="voiceChannel" class="text-xs font-semibold text-white">Səs Kanalı</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#1e1f22] border border-white/10 cursor-pointer has-[:checked]:border-[#5865f2] has-[:checked]:bg-[#5865f2]/15">
+              <input type="radio" name="newChannelType" value="text" class="accent-[#5865f2]" />
+              <i data-lucide="hash" class="w-4 h-4 text-[#b5bac1]"></i>
+              <span data-i18n="textChannel" class="text-xs font-semibold text-white">Mətn Kanalı</span>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label data-i18n="channelName" class="block text-xs font-semibold uppercase text-[#b5bac1] mb-1.5">Kanalın Adı</label>
+          <input id="newChannelNameInput" type="text" required maxlength="32" class="w-full bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#5865f2]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelCreateChannel" data-i18n="cancelBtn" class="px-4 py-2 rounded-lg bg-[#383a40] hover:bg-[#474a52] text-xs font-semibold text-white">Ləğv et</button>
+          <button type="submit" data-i18n="createBtn" class="px-4 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white">Yarat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Invite Modal -->
+  <div id="inviteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#2b2d31] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#232428] border-b border-white/5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5 text-[#23a559]"></i>
+          <h2 data-i18n="inviteModalTitle" class="text-base font-bold text-white">Kanala Dəvət Et</h2>
+        </div>
+        <button id="closeInviteModal" class="text-[#949ba4] hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p data-i18n="inviteModalDesc" class="text-xs text-[#b5bac1] leading-relaxed">Bu kanalın unikal P2P kodunu və ya dəvət linkini dostuna göndər.</p>
+        <div>
+          <label data-i18n="roomCodeLabel" class="block text-[11px] font-semibold uppercase text-[#949ba4] mb-1">Kanal Kodu (Peer ID)</label>
+          <div class="flex gap-2">
+            <input id="inviteCodeField" type="text" readonly class="flex-1 bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2 text-sm font-mono text-[#23a559] focus:outline-none" />
+            <button id="copyCodeBtn" data-i18n="copyBtn" class="px-3.5 py-2 rounded-lg bg-[#5865f2] hover:bg-[#4752c4] text-xs font-semibold text-white shrink-0">Kopyala</button>
+          </div>
+        </div>
+        <div>
+          <label data-i18n="inviteLinkLabel" class="block text-[11px] font-semibold uppercase text-[#949ba4] mb-1">Dəvət Linki</label>
+          <div class="flex gap-2">
+            <input id="inviteLinkField" type="text" readonly class="flex-1 bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-[#dbdee1] focus:outline-none" />
+            <button id="copyLinkBtn" data-i18n="copyBtn" class="px-3.5 py-2 rounded-lg bg-[#383a40] hover:bg-[#474a52] text-xs font-semibold text-white shrink-0">Kopyala</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Join Room by Code Modal -->
+  <div id="joinRoomModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#2b2d31] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#232428] border-b border-white/5 flex items-center justify-between">
+        <h2 data-i18n="joinRoomCode" class="text-base font-bold text-white">Kodla Otağa Qoşul</h2>
+        <button id="closeJoinRoomModal" class="text-[#949ba4] hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="joinRoomForm" class="p-5 space-y-4">
+        <div>
+          <label data-i18n="friendCodeLabel" class="block text-xs font-semibold uppercase text-[#b5bac1] mb-1.5">Dostunun Kanal Kodu</label>
+          <input id="joinCodeInput" type="text" required placeholder="nx-84k2m9" class="w-full bg-[#1e1f22] border border-white/10 rounded-lg px-3 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-[#5865f2]" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancelJoinRoom" data-i18n="cancelBtn" class="px-4 py-2 rounded-lg bg-[#383a40] hover:bg-[#474a52] text-xs font-semibold text-white">Ləğv et</button>
+          <button type="submit" data-i18n="joinBtn" class="px-4 py-2 rounded-lg bg-[#23a559] hover:bg-[#1d8a49] text-xs font-semibold text-white">Qoşul</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Free Architecture Info Modal -->
+  <div id="freeGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#2b2d31] border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-[#232428] border-b border-white/5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-[#23a559]"></i>
+          <h2 data-i18n="freeGuideTitle" class="text-base font-bold text-white">Noxis — 100% Pulsuz Sistem</h2>
+        </div>
+        <button id="closeFreeGuideModal" class="text-[#949ba4] hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3 text-xs sm:text-sm text-[#dbdee1] leading-relaxed">
+        <div class="p-3 rounded-xl bg-[#232428] border border-white/5">
+          <div class="font-semibold text-white mb-1">WebRTC P2P (4K 60 FPS)</div>
+          <div class="text-xs text-[#949ba4]">PeerJS + Google STUN (`stun.l.google.com`) + Web Audio API Soundboard.</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#232428] border border-white/5">
+          <div class="font-semibold text-white mb-1">Netlify Drop / GitHub Pages</div>
+          <div class="text-xs text-[#949ba4]">100% HTTPS hosting with zero monthly fees.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      // ================== I18N DICTIONARY (AZ / TR / EN / RU) ==================
+      const I18N = {
+        az: {
+          textChannels: 'Mətn Kanalları',
+          voiceChannels: 'Səs Kanalları',
+          createChannel: 'Yeni Kanal Yarat',
+          createTextChannel: 'Mətn kanalı yarat',
+          createVoiceChannel: 'Səs kanalı yarat',
+          inviteFriend: 'Dostunu Dəvət Et',
+          joinRoomCode: 'Kodla Otağa Qoşul',
+          joinByCode: 'Kodla Qoşul',
+          voiceConnected: 'Səsə Qoşuldu',
+          disconnect: 'Kanaldan çıx',
+          effectsBtn: 'Effektlər',
+          chatBtn: 'Çat',
+          quickChat: 'Sürətli Çat',
+          typeMessage: 'Mesaj yazın...',
+          soundboard: 'Səs Effektləri',
+          soundboardTitle: 'Səs Effektləri Paneli',
+          soundboardDesc: 'Effektlər həm sənə, həm də mikrofon axını ilə dostuna ötürülür (1–8)',
+          addSound: 'Səs Əlavə Et',
+          stopBtn: 'Dayandır',
+          qualityBtn: 'Keyfiyyət',
+          fullscreen: 'Tam Ekran',
+          toggleMic: 'Mikrofonu aç / bağla',
+          toggleCam: 'Kameranı aç / bağla',
+          screenShare: 'Ekran Paylaş (Çözünürlük və FPS seç)',
+          deafen: 'Səsi tam bağla (Deafen)',
+          settings: 'Ayarlar',
+          editProfile: 'Profili Redaktə Et',
+          accountAndSettings: 'Hesab və Ayarlar',
+          statusOnline: 'Onlayn',
+          statusIdle: 'Boşda',
+          statusDnd: 'Narahat etmə',
+          statusInvisible: 'Görünməz',
+          searchSettings: 'Axtar...',
+          navAccount: 'Hesab',
+          navProfile: 'Profil',
+          navAudio: 'Səs',
+          navVideo: 'Kamera & 4K60',
+          navLanguage: 'Dil (Language)',
+          accountInfoTitle: 'Hesab Məlumatları',
+          accountInfoSub: 'İstifadəçi adı, e-poçt və əlaqə məlumatlarını buradan yeniləyə bilərsən.',
+          labelUsername: 'İstifadəçi Adı',
+          labelEmail: 'E-poçt',
+          labelPhone: 'Telefon Nömrəsi',
+          editBtn: 'Redaktə et',
+          showBtn: 'Göstər',
+          hideBtn: 'Gizlət',
+          saveBtn: 'Yadda Saxla',
+          cancelBtn: 'Ləğv et',
+          profileTitle: 'Profil Fərdiləşdirməsi',
+          profileSub: 'Profil şəkli, banner rəngi, bio və statusunu dəyiş — dəyişikliklər dərhal saxlanılır.',
+          avatarLabel: 'Profil Şəkli (Avatar)',
+          uploadAvatarBtn: 'Şəkil Yüklə',
+          removeAvatarBtn: 'Şəkli Sil',
+          bannerColorLabel: 'Banner Rəngi',
+          displayNameLabel: 'Görünən Ad',
+          customStatusLabel: 'Xüsusi Status (Düşüncə balonu)',
+          bioLabel: 'Haqqımda (Bio)',
+          saveProfileBtn: 'Profili Yadda Saxla',
+          audioSettingsTitle: 'Səs Ayarları',
+          inputDevice: 'Giriş Cihazı (Mikrofon)',
+          outputDevice: 'Çıxış Cihazı (Səsgücləndirici)',
+          micGain: 'Mikrofon Gücü (Gain)',
+          masterVolume: 'Ümumi Çıxış Səsi',
+          noiseSuppression: 'Səs-küy Azaldılması',
+          noiseSuppressionDesc: 'Klaviatura və fon səslərini avtomatik filtrləyir',
+          echoCancellation: 'Exo Ləğvi',
+          echoCancellationDesc: 'Səsgücləndiricidən gələn əks-sədanı bloklayır',
+          autoGain: 'Avtomatik Səs Tənzimləmə (AGC)',
+          autoGainDesc: 'Danışıq səviyyəsini sabit saxlayır',
+          pttLabel: 'Bas-Danış (Push-to-Talk)',
+          pttDesc: 'Yalnız seçilmiş düyməni basanda səs gedir',
+          micTestLabel: 'Mikrofon Yoxlaması',
+          listenSelfBtn: 'Öz Səsimi Dinlə',
+          stopListenBtn: 'Dinləməni Dayandır',
+          refreshDevices: 'Cihazları Yenilə',
+          videoSettingsTitle: 'Kamera və 4K60 Ekran',
+          cameraDevice: 'Kamera Cihazı',
+          cameraQuality: 'Kamera Keyfiyyəti',
+          mirrorCam: 'Öz kameramı güzgü (Mirror) rejimində göstər',
+          screenShareParams: 'Ekran Paylaşımı Parametrləri',
+          resolution: 'Çözünürlük',
+          fpsLabel: 'Kadr Tezliyi (FPS)',
+          maxBitrate: 'Maksimum Bitrate Limiti',
+          optimizationPriority: 'Optimizasiya Prioriteti',
+          shareSystemAudio: 'Sistem səsini paylaş',
+          shareSystemAudioSub: 'Oyun və ya video səslərini də ötür',
+          languageTitle: 'İnterfeys Dili',
+          languageSub: 'Seçdiyin dil bütün Noxis interfeysinə dərhal tətbiq olunur.',
+          screenQualityModalTitle: 'Ekran Paylaşımı Keyfiyyəti',
+          startShareBtn: 'Paylaşımı Başlat',
+          channelType: 'Kanal Tipi',
+          voiceChannel: 'Səs Kanalı',
+          textChannel: 'Mətn Kanalı',
+          channelName: 'Kanalın Adı',
+          createBtn: 'Yarat',
+          inviteModalTitle: 'Kanala Dəvət Et',
+          inviteModalDesc: 'Bu kanalın unikal P2P kodunu və ya dəvət linkini dostuna göndər.',
+          roomCodeLabel: 'Kanal Kodu (Peer ID)',
+          inviteLinkLabel: 'Dəvət Linki',
+          copyBtn: 'Kopyala',
+          copyCode: 'Kodu kopyala',
+          friendCodeLabel: 'Dostunun Kanal Kodu',
+          joinBtn: 'Qoşul',
+          freeGuideTitle: 'Noxis — 100% Pulsuz Sistem',
+          micOn: 'Mikrofon aktivdir',
+          micOff: 'Mikrofon bağlıdır',
+          youTag: 'Sən',
+          inviteCardTitle: 'Dostunu Bu Kanala Dəvət Et',
+          inviteCardSub: 'Kod və ya dəvət linkini paylaş — 100% pulsuz P2P qoşulma',
+          localMode: 'Lokal Test Rejimi',
+          p2pActive: 'P2P Şəbəkəsi Aktiv',
+          savedToast: 'Dəyişikliklər yadda saxlanıldı!'
+        },
+        tr: {
+          textChannels: 'Metin Kanalları',
+          voiceChannels: 'Ses Kanalları',
+          createChannel: 'Yeni Kanal Oluştur',
+          createTextChannel: 'Metin kanalı oluştur',
+          createVoiceChannel: 'Ses kanalı oluştur',
+          inviteFriend: 'Arkadaşını Davet Et',
+          joinRoomCode: 'Kodla Odaya Katıl',
+          joinByCode: 'Kodla Katıl',
+          voiceConnected: 'Sese Bağlandı',
+          disconnect: 'Bağlantıyı Kes',
+          effectsBtn: 'Efektler',
+          chatBtn: 'Sohbet',
+          quickChat: 'Hızlı Sohbet',
+          typeMessage: 'Mesaj yaz...',
+          soundboard: 'Ses Efektleri',
+          soundboardTitle: 'Ses Efektleri Paneli',
+          soundboardDesc: 'Efektler hem sana hem de mikrofon akışıyla arkadaşına iletilir (1–8)',
+          addSound: 'Ses Ekle',
+          stopBtn: 'Durdur',
+          qualityBtn: 'Kalite',
+          fullscreen: 'Tam Ekran',
+          toggleMic: 'Mikrofonu aç / kapat',
+          toggleCam: 'Kamerayı aç / kapat',
+          screenShare: 'Ekran Paylaş (Çözünürlük ve FPS seç)',
+          deafen: 'Sağırlaştır (Deafen)',
+          settings: 'Ayarlar',
+          editProfile: 'Profili Düzenle',
+          accountAndSettings: 'Hesap ve Ayarlar',
+          statusOnline: 'Çevrimiçi',
+          statusIdle: 'Boşta',
+          statusDnd: 'Rahatsız Etme',
+          statusInvisible: 'Görünmez',
+          searchSettings: 'Ara...',
+          navAccount: 'Hesap',
+          navProfile: 'Profil',
+          navAudio: 'Ses',
+          navVideo: 'Kamera & 4K60',
+          navLanguage: 'Dil (Language)',
+          accountInfoTitle: 'Hesap Bilgileri',
+          accountInfoSub: 'Kullanıcı adı, e-posta ve iletişim bilgilerini buradan düzenleyebilirsin.',
+          labelUsername: 'Kullanıcı Adı',
+          labelEmail: 'E-posta',
+          labelPhone: 'Telefon Numarası',
+          editBtn: 'Düzenle',
+          showBtn: 'Göster',
+          hideBtn: 'Gizle',
+          saveBtn: 'Kaydet',
+          cancelBtn: 'İptal',
+          profileTitle: 'Profil Düzenleme',
+          profileSub: 'Profil fotoğrafı, afiş rengi, biyografi ve durumunu özelleştir.',
+          avatarLabel: 'Profil Fotoğrafı (Avatar)',
+          uploadAvatarBtn: 'Fotoğraf Yükle',
+          removeAvatarBtn: 'Fotoğrafı Kaldır',
+          bannerColorLabel: 'Afiş Rengi',
+          displayNameLabel: 'Görünen Ad',
+          customStatusLabel: 'Özel Durum (Düşünce balonu)',
+          bioLabel: 'Hakkımda (Bio)',
+          saveProfileBtn: 'Profili Kaydet',
+          audioSettingsTitle: 'Ses Ayarları',
+          inputDevice: 'Giriş Aygıtı (Mikrofon)',
+          outputDevice: 'Çıkış Aygıtı (Hoparlör)',
+          micGain: 'Mikrofon Kazancı (Gain)',
+          masterVolume: 'Genel Çıkış Sesi',
+          noiseSuppression: 'Gürültü Azaltma',
+          noiseSuppressionDesc: 'Klavye ve arka plan seslerini filtreler',
+          echoCancellation: 'Yankı Engelleme',
+          echoCancellationDesc: 'Hoparlörden dönen yankıyı engeller',
+          autoGain: 'Otomatik Ses Ayarı (AGC)',
+          autoGainDesc: 'Konuşma ses seviyesini dengeler',
+          pttLabel: 'Bas-Konuş (Push-to-Talk)',
+          pttDesc: 'Sadece seçili tuşa basılı tutarken ses gider',
+          micTestLabel: 'Mikrofon Testi',
+          listenSelfBtn: 'Kendini Dinle',
+          stopListenBtn: 'Dinlemeyi Durdur',
+          refreshDevices: 'Aygıtları Yenile',
+          videoSettingsTitle: 'Kamera ve 4K60 Ekran',
+          cameraDevice: 'Kamera Aygıtı',
+          cameraQuality: 'Kamera Kalitesi',
+          mirrorCam: 'Kendi kameramı ayna (Mirror) modunda göster',
+          screenShareParams: 'Ekran Paylaşımı Ayarları',
+          resolution: 'Çözünürlük',
+          fpsLabel: 'Kare Hızı (FPS)',
+          maxBitrate: 'Maksimum Bitrate Limiti',
+          optimizationPriority: 'Optimizasyon Önceliği',
+          shareSystemAudio: 'Sistem sesini paylaş',
+          shareSystemAudioSub: 'Oyun veya video seslerini de aktar',
+          languageTitle: 'Arayüz Dili',
+          languageSub: 'Seçtiğin dil tüm Noxis arayüzüne anında uygulanır.',
+          screenQualityModalTitle: 'Ekran Paylaşımı Kalitesi',
+          startShareBtn: 'Paylaşımı Başlat',
+          channelType: 'Kanal Türü',
+          voiceChannel: 'Ses Kanalı',
+          textChannel: 'Metin Kanalı',
+          channelName: 'Kanal Adı',
+          createBtn: 'Oluştur',
+          inviteModalTitle: 'Kanala Davet Et',
+          inviteModalDesc: 'Bu kanalın benzersiz P2P kodunu veya davet bağlantısını arkadaşına gönder.',
+          roomCodeLabel: 'Kanal Kodu (Peer ID)',
+          inviteLinkLabel: 'Davet Bağlantısı',
+          copyBtn: 'Kopyala',
+          copyCode: 'Kodu kopyala',
+          friendCodeLabel: 'Arkadaşının Kanal Kodu',
+          joinBtn: 'Katıl',
+          freeGuideTitle: 'Noxis — %100 Ücretsiz Sistem',
+          micOn: 'Mikrofon açık',
+          micOff: 'Mikrofon kapalı',
+          youTag: 'Sen',
+          inviteCardTitle: 'Arkadaşını Bu Kanala Davet Et',
+          inviteCardSub: 'Kodu veya davet linkini paylaş — %100 ücretsiz P2P bağlantı',
+          localMode: 'Yerel Test Modu',
+          p2pActive: 'P2P Ağı Aktif',
+          savedToast: 'Değişiklikler kaydedildi!'
+        },
+        en: {
+          textChannels: 'Text Channels',
+          voiceChannels: 'Voice Channels',
+          createChannel: 'Create Channel',
+          createTextChannel: 'Create text channel',
+          createVoiceChannel: 'Create voice channel',
+          inviteFriend: 'Invite Friend',
+          joinRoomCode: 'Join by Code',
+          joinByCode: 'Join by Code',
+          voiceConnected: 'Voice Connected',
+          disconnect: 'Disconnect',
+          effectsBtn: 'Effects',
+          chatBtn: 'Chat',
+          quickChat: 'Quick Chat',
+          typeMessage: 'Type a message...',
+          soundboard: 'Soundboard',
+          soundboardTitle: 'Soundboard Panel',
+          soundboardDesc: 'Effects play locally and mix directly into your voice stream (1–8)',
+          addSound: 'Add Sound',
+          stopBtn: 'Stop',
+          qualityBtn: 'Quality',
+          fullscreen: 'Fullscreen',
+          toggleMic: 'Toggle Microphone',
+          toggleCam: 'Toggle Camera',
+          screenShare: 'Share Screen (Pick Resolution & FPS)',
+          deafen: 'Deafen',
+          settings: 'Settings',
+          editProfile: 'Edit Profile',
+          accountAndSettings: 'Account & Settings',
+          statusOnline: 'Online',
+          statusIdle: 'Idle',
+          statusDnd: 'Do Not Disturb',
+          statusInvisible: 'Invisible',
+          searchSettings: 'Search...',
+          navAccount: 'Account',
+          navProfile: 'Profile',
+          navAudio: 'Audio',
+          navVideo: 'Camera & 4K60',
+          navLanguage: 'Language',
+          accountInfoTitle: 'Account Information',
+          accountInfoSub: 'Manage your username, email address, and contact info.',
+          labelUsername: 'Username',
+          labelEmail: 'Email',
+          labelPhone: 'Phone Number',
+          editBtn: 'Edit',
+          showBtn: 'Reveal',
+          hideBtn: 'Hide',
+          saveBtn: 'Save',
+          cancelBtn: 'Cancel',
+          profileTitle: 'Profile Customization',
+          profileSub: 'Upload an avatar, pick a banner color, and customize your bio & status.',
+          avatarLabel: 'Profile Picture (Avatar)',
+          uploadAvatarBtn: 'Upload Image',
+          removeAvatarBtn: 'Remove',
+          bannerColorLabel: 'Banner Color',
+          displayNameLabel: 'Display Name',
+          customStatusLabel: 'Custom Status (Thought Bubble)',
+          bioLabel: 'About Me (Bio)',
+          saveProfileBtn: 'Save Profile',
+          audioSettingsTitle: 'Audio Settings',
+          inputDevice: 'Input Device (Microphone)',
+          outputDevice: 'Output Device (Speaker)',
+          micGain: 'Microphone Gain',
+          masterVolume: 'Master Output Volume',
+          noiseSuppression: 'Noise Suppression',
+          noiseSuppressionDesc: 'Automatically filters keyboard and background noise',
+          echoCancellation: 'Echo Cancellation',
+          echoCancellationDesc: 'Prevents speaker audio from looping back',
+          autoGain: 'Auto Gain Control (AGC)',
+          autoGainDesc: 'Keeps your speaking volume consistent',
+          pttLabel: 'Push-to-Talk',
+          pttDesc: 'Only transmit voice while holding the shortcut key',
+          micTestLabel: 'Mic Check',
+          listenSelfBtn: 'Test My Voice',
+          stopListenBtn: 'Stop Test',
+          refreshDevices: 'Refresh Devices',
+          videoSettingsTitle: 'Camera & 4K60 Screen',
+          cameraDevice: 'Camera Device',
+          cameraQuality: 'Camera Quality',
+          mirrorCam: 'Mirror my local camera preview',
+          screenShareParams: 'Screen Share Parameters',
+          resolution: 'Resolution',
+          fpsLabel: 'Frame Rate (FPS)',
+          maxBitrate: 'Max Bitrate Limit',
+          optimizationPriority: 'Optimization Priority',
+          shareSystemAudio: 'Share system audio',
+          shareSystemAudioSub: 'Include game or media audio',
+          languageTitle: 'Interface Language',
+          languageSub: 'Your selected language applies instantly across Noxis.',
+          screenQualityModalTitle: 'Screen Share Quality',
+          startShareBtn: 'Start Sharing',
+          channelType: 'Channel Type',
+          voiceChannel: 'Voice Channel',
+          textChannel: 'Text Channel',
+          channelName: 'Channel Name',
+          createBtn: 'Create',
+          inviteModalTitle: 'Invite to Channel',
+          inviteModalDesc: 'Share this unique P2P room code or invite link with your friend.',
+          roomCodeLabel: 'Room Code (Peer ID)',
+          inviteLinkLabel: 'Invite Link',
+          copyBtn: 'Copy',
+          copyCode: 'Copy code',
+          friendCodeLabel: 'Friend Room Code',
+          joinBtn: 'Join',
+          freeGuideTitle: 'Noxis — 100% Free Stack',
+          micOn: 'Microphone active',
+          micOff: 'Microphone muted',
+          youTag: 'You',
+          inviteCardTitle: 'Invite a Friend to This Channel',
+          inviteCardSub: 'Share the code or invite link — 100% free P2P connection',
+          localMode: 'Local Test Mode',
+          p2pActive: 'P2P Network Active',
+          savedToast: 'Changes saved!'
+        },
+        ru: {
+          textChannels: 'Текстовые каналы',
+          voiceChannels: 'Голосовые каналы',
+          createChannel: 'Создать канал',
+          createTextChannel: 'Создать текстовый канал',
+          createVoiceChannel: 'Создать голосовой канал',
+          inviteFriend: 'Пригласить друга',
+          joinRoomCode: 'Войти по коду',
+          joinByCode: 'Войти по коду',
+          voiceConnected: 'Голос подключён',
+          disconnect: 'Отключиться',
+          effectsBtn: 'Эффекты',
+          chatBtn: 'Чат',
+          quickChat: 'Быстрый чат',
+          typeMessage: 'Написать сообщение...',
+          soundboard: 'Звуковая панель',
+          soundboardTitle: 'Панель звуковых эффектов',
+          soundboardDesc: 'Эффекты слышны вам и смешиваются с микрофоном для друзей (1–8)',
+          addSound: 'Добавить звук',
+          stopBtn: 'Стоп',
+          qualityBtn: 'Качество',
+          fullscreen: 'На весь экран',
+          toggleMic: 'Вкл / выкл микрофон',
+          toggleCam: 'Вкл / выкл камеру',
+          screenShare: 'Демонстрация экрана (Выбор качества и FPS)',
+          deafen: 'Отключить звук (Deafen)',
+          settings: 'Настройки',
+          editProfile: 'Редактировать профиль',
+          accountAndSettings: 'Аккаунт и настройки',
+          statusOnline: 'В сети',
+          statusIdle: 'Не активен',
+          statusDnd: 'Не беспокоить',
+          statusInvisible: 'Невидимый',
+          searchSettings: 'Поиск...',
+          navAccount: 'Аккаунт',
+          navProfile: 'Профиль',
+          navAudio: 'Звук',
+          navVideo: 'Камера и 4K60',
+          navLanguage: 'Язык (Language)',
+          accountInfoTitle: 'Данные аккаунта',
+          accountInfoSub: 'Управляйте именем пользователя, почтой и контактными данными.',
+          labelUsername: 'Имя пользователя',
+          labelEmail: 'Эл. почта',
+          labelPhone: 'Номер телефона',
+          editBtn: 'Изменить',
+          showBtn: 'Показать',
+          hideBtn: 'Скрыть',
+          saveBtn: 'Сохранить',
+          cancelBtn: 'Отмена',
+          profileTitle: 'Настройка профиля',
+          profileSub: 'Загрузите аватар, выберите цвет баннера, статус и описание.',
+          avatarLabel: 'Фото профиля (Аватар)',
+          uploadAvatarBtn: 'Загрузить фото',
+          removeAvatarBtn: 'Удалить',
+          bannerColorLabel: 'Цвет баннера',
+          displayNameLabel: 'Отображаемое имя',
+          customStatusLabel: 'Пользовательский статус',
+          bioLabel: 'О себе (Био)',
+          saveProfileBtn: 'Сохранить профиль',
+          audioSettingsTitle: 'Настройки звука',
+          inputDevice: 'Устройство ввода (Микрофон)',
+          outputDevice: 'Устройство вывода (Динамики)',
+          micGain: 'Усиление микрофона (Gain)',
+          masterVolume: 'Общая громкость',
+          noiseSuppression: 'Шумоподавление',
+          noiseSuppressionDesc: 'Фильтрует клавиатуру и фоновые шумы',
+          echoCancellation: 'Эхоподавление',
+          echoCancellationDesc: 'Блокирует эхо из динамиков',
+          autoGain: 'Авторегулировка усиления (AGC)',
+          autoGainDesc: 'Поддерживает стабильную громкость речи',
+          pttLabel: 'Режим рации (Push-to-Talk)',
+          pttDesc: 'Голос передаётся только при удержании клавиши',
+          micTestLabel: 'Проверка микрофона',
+          listenSelfBtn: 'Проверить голос',
+          stopListenBtn: 'Остановить проверку',
+          refreshDevices: 'Обновить устройства',
+          videoSettingsTitle: 'Камера и экран 4K60',
+          cameraDevice: 'Камера',
+          cameraQuality: 'Качество камеры',
+          mirrorCam: 'Отражать мою камеру (Mirror)',
+          screenShareParams: 'Параметры демонстрации экрана',
+          resolution: 'Разрешение',
+          fpsLabel: 'Частота кадров (FPS)',
+          maxBitrate: 'Макс. битрейт',
+          optimizationPriority: 'Приоритет оптимизации',
+          shareSystemAudio: 'Передавать системный звук',
+          shareSystemAudioSub: 'Звук игр и видео',
+          languageTitle: 'Язык интерфейса',
+          languageSub: 'Выбранный язык сразу применяется ко всему интерфейсу Noxis.',
+          screenQualityModalTitle: 'Качество демонстрации экрана',
+          startShareBtn: 'Начать показ',
+          channelType: 'Тип канала',
+          voiceChannel: 'Голосовой канал',
+          textChannel: 'Текстовый канал',
+          channelName: 'Название канала',
+          createBtn: 'Создать',
+          inviteModalTitle: 'Пригласить в канал',
+          inviteModalDesc: 'Отправьте этот P2P-код или ссылку-приглашение другу.',
+          roomCodeLabel: 'Код канала (Peer ID)',
+          inviteLinkLabel: 'Ссылка-приглашение',
+          copyBtn: 'Копировать',
+          copyCode: 'Копировать код',
+          friendCodeLabel: 'Код канала друга',
+          joinBtn: 'Войти',
+          freeGuideTitle: 'Noxis — 100% Бесплатная система',
+          micOn: 'Микрофон активен',
+          micOff: 'Микрофон выключен',
+          youTag: 'Вы',
+          inviteCardTitle: 'Пригласите друга в этот канал',
+          inviteCardSub: 'Поделитесь кодом или ссылкой — 100% бесплатное P2P соединение',
+          localMode: 'Локальный тест',
+          p2pActive: 'P2P сеть активна',
+          savedToast: 'Изменения сохранены!'
+        }
+      };
+
+      // ================== STATE ==================
+      const state = {
+        lang: 'az',
+        profile: {
+          displayName: 'Rahim',
+          username: 'ragimgame',
+          email: 'rahim.user@gmail.com',
+          phone: '+994 50 000 2189',
+          bio: 'Audentes Fortuna Iuvat!',
+          customStatus: '',
+          status: 'online', // online | idle | dnd | invisible
+          bannerColor: '#5865f2',
+          avatarDataUrl: ''
+        },
+        revealEmail: false,
+        revealPhone: false,
+        editingAccountField: null,
+
+        myPeerId: null,
+        peer: null,
+        p2pReady: false,
+
+        textChannels: [
+          {
+            id: 'txt-general',
+            name: 'ümumi-çat',
+            messages: [
+              { id: 't1', author: 'Noxis', system: true, text: '#ümumi-çat', time: formatTime(new Date()) }
+            ]
+          },
+          {
+            id: 'txt-links',
+            name: 'paylaşımlar',
+            messages: [
+              { id: 't2', author: 'Noxis', system: true, text: '#paylaşımlar', time: formatTime(new Date()) }
+            ]
+          }
+        ],
+        voiceChannels: [
+          { id: 'ch-general', name: 'Ümumi Otaq', code: '' },
+          { id: 'ch-gaming', name: 'Oyun Otağı', code: '' },
+          { id: 'ch-chill', name: 'Söhbət', code: '' }
+        ],
+        activeView: 'voice',
+        activeVoiceChannelId: 'ch-general',
+        activeTextChannelId: 'txt-general',
+        activeSettingsTab: 'account',
+
+        micEnabled: false,
+        deafened: false,
+        camEnabled: false,
+        screenEnabled: false,
+        isDemoScreen: false,
+        loopbackEnabled: false,
+        pttPressed: false,
+
+        rawMicStream: null,
+        camStream: null,
+        screenStream: null,
+        mixedAudioStream: null,
+        demoCanvasRaf: null,
+
+        audioCtx: null,
+        micSourceNode: null,
+        micGainNode: null,
+        soundboardGainNode: null,
+        mixDestination: null,
+        analyserNode: null,
+        loopbackGainNode: null,
+        activeSoundNodes: [],
+
+        settings: {
+          audioInputId: '',
+          audioOutputId: '',
+          videoInputId: '',
+          micGain: 100,
+          masterVolume: 100,
+          soundboardVolume: 80,
+          noiseSuppression: true,
+          echoCancellation: true,
+          autoGainControl: true,
+          pttEnabled: false,
+          pttKey: 'Space',
+          camQuality: '720',
+          mirrorCam: true,
+          screenRes: '3840x2160',
+          screenFps: 60,
+          screenBitrate: 20,
+          degradation: 'maintain-framerate',
+          screenAudio: true
+        },
+
+        pickerRes: '3840x2160',
+        pickerFps: 60,
+        peers: new Map(),
+
+        messages: [
+          { id: 'sys-1', author: 'Noxis', system: true, text: 'WebRTC 4K60 + Soundboard', time: formatTime(new Date()) }
+        ],
+        chatOpen: false,
+        soundboardOpen: false,
+        customSounds: []
+      };
+
+      // Load saved state safely
+      try {
+        const savedLang = localStorage.getItem('nx_lang');
+        if (savedLang && I18N[savedLang]) state.lang = savedLang;
+        const savedProf = localStorage.getItem('nx_profile');
+        if (savedProf) Object.assign(state.profile, JSON.parse(savedProf));
+        const savedSettings = localStorage.getItem('nx_settings');
+        if (savedSettings) Object.assign(state.settings, JSON.parse(savedSettings));
+      } catch (e) {}
+
+      const STATUS_COLORS = {
+        online: '#23a559',
+        idle: '#f0b232',
+        dnd: '#da373c',
+        invisible: '#80848e'
+      };
+
+      const BUILTIN_SOUNDS = [
+        { id: 'airhorn', name: 'Airhorn', emoji: '📣', key: '1', color: 'from-rose-500/20 to-orange-500/20 border-rose-500/30', synth: playAirhorn },
+        { id: 'badum', name: 'Ba-Dum-Tss', emoji: '🥁', key: '2', color: 'from-amber-500/20 to-yellow-500/20 border-amber-500/30', synth: playBaDumTss },
+        { id: 'levelup', name: 'Level Up', emoji: '⭐', key: '3', color: 'from-emerald-500/20 to-teal-500/20 border-emerald-500/30', synth: playLevelUp },
+        { id: 'buzzer', name: 'Buzzer', emoji: '🚨', key: '4', color: 'from-red-500/20 to-pink-500/20 border-red-500/30', synth: playBuzzer },
+        { id: 'laser', name: 'Laser', emoji: '⚡', key: '5', color: 'from-cyan-500/20 to-blue-500/20 border-cyan-500/30', synth: playLaser },
+        { id: 'dramatic', name: 'Dramatic', emoji: '🎬', key: '6', color: 'from-purple-500/20 to-indigo-500/20 border-purple-500/30', synth: playDramatic },
+        { id: 'clap', name: 'Clap', emoji: '👏', key: '7', color: 'from-lime-500/20 to-green-500/20 border-lime-500/30', synth: playClap },
+        { id: 'ping', name: 'Ping', emoji: '🔔', key: '8', color: 'from-indigo-500/20 to-violet-500/20 border-indigo-500/30', synth: playPing }
+      ];
+
+      // ================== HELPERS ==================
+      const $ = (id) => document.getElementById(id);
+      const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || I18N.az[key] || key;
+
+      function formatTime(date) {
+        return date.toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function generateShortCode() {
+        const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+        let out = 'nx-';
+        for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function maskEmail(email) {
+        const parts = email.split('@');
+        if (parts.length !== 2) return '********';
+        return '**********@' + parts[1];
+      }
+
+      function maskPhone(phone) {
+        const clean = phone.replace(/\s+/g, '');
+        if (clean.length <= 4) return '****';
+        return '*********' + clean.slice(-4);
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = $('toastContainer');
+        const el = document.createElement('div');
+        const palette = {
+          info: 'bg-[#232428] border-[#5865f2]/50 text-white',
+          success: 'bg-[#1a2e22] border-[#23a559]/60 text-[#b7f5cf]',
+          warn: 'bg-[#332917] border-[#f0b232]/60 text-[#fde6b2]',
+          error: 'bg-[#361b1e] border-[#da373c]/60 text-[#ffb8ba]'
+        };
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-200 max-w-xs ${palette[type] || palette.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 220);
+        }, 3400);
+      }
+
+      function copyText(text, successMsg = 'OK') {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (e) {}
+        ta.remove();
+      }
+
+      function persistProfile() {
+        try { localStorage.setItem('nx_profile', JSON.stringify(state.profile)); } catch (e) {}
+      }
+
+      // ================== I18N APPLY ==================
+      function applyLanguage() {
+        document.documentElement.lang = state.lang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.dataset.i18n;
+          if (I18N[state.lang] && I18N[state.lang][key]) {
+            el.textContent = I18N[state.lang][key];
+          }
+        });
+        document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+          const key = el.dataset.i18nTitle;
+          if (I18N[state.lang] && I18N[state.lang][key]) {
+            el.title = I18N[state.lang][key];
+          }
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+          const key = el.dataset.i18nPlaceholder;
+          if (I18N[state.lang] && I18N[state.lang][key]) {
+            el.placeholder = I18N[state.lang][key];
+          }
+        });
+
+        // Update language cards active state
+        document.querySelectorAll('.lang-card').forEach((card) => {
+          const active = card.dataset.lang === state.lang;
+          card.classList.toggle('border-[#5865f2]', active);
+          card.classList.toggle('bg-[#5865f2]/15', active);
+          const check = card.querySelector('.lang-check');
+          if (check) {
+            check.innerHTML = active ? '<i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>' : '';
+            check.classList.toggle('bg-[#5865f2]', active);
+            check.classList.toggle('border-[#5865f2]', active);
+          }
+        });
+
+        // Update dynamic titles & texts
+        updateProfileDisplays();
+        updateAccountTabDisplays();
+        updateSettingsHeaderTitle();
+        renderParticipants();
+        if (!state.p2pReady) {
+          setP2PStatus('local', t('localMode'), 'WebRTC + Soundboard');
+        } else {
+          setP2PStatus('online', t('p2pActive'), `ID: ${state.myPeerId}`);
+        }
+        $('micLoopbackBtn').textContent = state.loopbackEnabled ? t('stopListenBtn') : t('listenSelfBtn');
+        lucide.createIcons();
+      }
+
+      // ================== PROFILE & ACCOUNT SYNC ==================
+      function setAvatarElement(imgEl, initialsEl, avatarUrl, name) {
+        const initials = (name || 'R').slice(0, 2).toUpperCase();
+        if (initialsEl) initialsEl.textContent = initials;
+        if (avatarUrl) {
+          imgEl.src = avatarUrl;
+          imgEl.classList.remove('hidden');
+          if (initialsEl) initialsEl.classList.add('hidden');
+        } else {
+          imgEl.src = '';
+          imgEl.classList.add('hidden');
+          if (initialsEl) initialsEl.classList.remove('hidden');
+        }
+      }
+
+      function getStatusText(statusKey) {
+        const map = {
+          online: t('statusOnline'),
+          idle: t('statusIdle'),
+          dnd: t('statusDnd'),
+          invisible: t('statusInvisible')
+        };
+        return map[statusKey] || t('statusOnline');
+      }
+
+      function updateProfileDisplays() {
+        const p = state.profile;
+        const stColor = STATUS_COLORS[p.status] || STATUS_COLORS.online;
+
+        // Bottom-left bar
+        $('displayUserName').textContent = p.displayName;
+        $('displayUserHandle').textContent = '@' + p.username;
+        setAvatarElement($('userAvatarSmallImg'), $('userInitials'), p.avatarDataUrl, p.displayName);
+        $('userStatusDotSmall').style.backgroundColor = stColor;
+
+        // Settings sidebar mini user
+        $('settingsSidebarName').textContent = p.displayName;
+        setAvatarElement($('settingsSidebarAvatarImg'), $('settingsSidebarInitials'), p.avatarDataUrl, p.displayName);
+
+        // Floating Profile Popover
+        $('popoverBanner').style.backgroundColor = p.bannerColor;
+        setAvatarElement($('popoverAvatarImg'), $('popoverInitials'), p.avatarDataUrl, p.displayName);
+        $('popoverStatusDot').style.backgroundColor = stColor;
+        $('popoverMenuStatusDot').style.backgroundColor = stColor;
+        $('popoverMenuStatusText').textContent = getStatusText(p.status);
+        $('popoverDisplayName').textContent = p.displayName;
+        $('popoverUsername').textContent = '@' + p.username;
+        $('popoverBio').textContent = p.bio || '';
+        $('popoverCustomStatus').textContent = p.customStatus ? p.customStatus : '+ ' + t('customStatusLabel').split(' ')[0] + '...';
+
+        // Settings Profile Live Preview
+        $('previewBanner').style.backgroundColor = p.bannerColor;
+        setAvatarElement($('previewAvatarImg'), $('previewInitials'), p.avatarDataUrl, p.displayName);
+        $('previewStatusDot').style.backgroundColor = stColor;
+        $('previewDisplayName').textContent = p.displayName;
+        $('previewUsername').textContent = '@' + p.username;
+        $('previewBio').textContent = p.bio || '';
+        $('previewCustomStatus').textContent = p.customStatus || '...';
+
+        // Swatches highlight
+        document.querySelectorAll('#bannerColorSwatches button').forEach((b) => {
+          const active = b.dataset.banner.toLowerCase() === p.bannerColor.toLowerCase();
+          b.classList.toggle('border-white', active);
+          b.classList.toggle('border-transparent', !active);
+        });
+      }
+
+      function updateAccountTabDisplays() {
+        const p = state.profile;
+        $('accUsernameVal').textContent = p.username;
+        $('accEmailVal').textContent = state.revealEmail ? p.email : maskEmail(p.email);
+        $('toggleRevealEmailBtn').textContent = state.revealEmail ? t('hideBtn') : t('showBtn');
+        $('accPhoneVal').textContent = state.revealPhone ? p.phone : maskPhone(p.phone);
+        $('toggleRevealPhoneBtn').textContent = state.revealPhone ? t('hideBtn') : t('showBtn');
+      }
+
+      function syncProfileEditorInputs() {
+        $('profDisplayNameInput').value = state.profile.displayName;
+        $('profCustomStatusInput').value = state.profile.customStatus;
+        $('profBioInput').value = state.profile.bio;
+        updateProfileDisplays();
+      }
+
+      // ================== WEB AUDIO ENGINE ==================
+      function ensureAudioContext() {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          state.audioCtx = new AudioCtx();
+          state.mixDestination = state.audioCtx.createMediaStreamDestination();
+          state.micGainNode = state.audioCtx.createGain();
+          state.micGainNode.gain.value = state.settings.micGain / 100;
+
+          state.soundboardGainNode = state.audioCtx.createGain();
+          state.soundboardGainNode.gain.value = state.settings.soundboardVolume / 100;
+
+          state.analyserNode = state.audioCtx.createAnalyser();
+          state.analyserNode.fftSize = 256;
+
+          state.loopbackGainNode = state.audioCtx.createGain();
+          state.loopbackGainNode.gain.value = 0;
+
+          state.micGainNode.connect(state.analyserNode);
+          state.micGainNode.connect(state.mixDestination);
+          state.micGainNode.connect(state.loopbackGainNode);
+          state.loopbackGainNode.connect(state.audioCtx.destination);
+
+          state.soundboardGainNode.connect(state.mixDestination);
+          state.soundboardGainNode.connect(state.audioCtx.destination);
+
+          state.mixedAudioStream = state.mixDestination.stream;
+          startVuMeterLoop();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume().catch(() => {});
+        }
+        return state.audioCtx;
+      }
+
+      let vuRafId = null;
+      function startVuMeterLoop() {
+        if (vuRafId) cancelAnimationFrame(vuRafId);
+        const data = new Uint8Array(state.analyserNode.frequencyBinCount);
+        const loop = () => {
+          if (state.analyserNode) {
+            state.analyserNode.getByteFrequencyData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) sum += data[i];
+            const avg = sum / data.length;
+            const pct = Math.min(100, Math.round((avg / 90) * 100));
+            const effectivePct = (state.micEnabled && (!state.settings.pttEnabled || state.pttPressed)) ? pct : 0;
+
+            const settingsBar = $('settingsMicBar');
+            if (settingsBar) settingsBar.style.width = effectivePct + '%';
+
+            const selfCard = document.querySelector('[data-participant-id="self"] .avatar-ring');
+            if (selfCard) {
+              if (effectivePct > 14) selfCard.classList.add('speaking-ring');
+              else selfCard.classList.remove('speaking-ring');
+            }
+          }
+          vuRafId = requestAnimationFrame(loop);
+        };
+        vuRafId = requestAnimationFrame(loop);
+      }
+
+      // ================== SYNTH SOUNDBOARD ==================
+      function trackNode(node) {
+        state.activeSoundNodes.push(node);
+        node.onended = () => { state.activeSoundNodes = state.activeSoundNodes.filter((n) => n !== node); };
+      }
+
+      function playAirhorn(ctx, dest) {
+        const now = ctx.currentTime;
+        [392, 493.88, 587.33].forEach((f) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f * 0.96, now);
+          osc.frequency.exponentialRampToValueAtTime(f, now + 0.06);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+          gain.gain.setValueAtTime(0.16, now + 0.48);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          osc.connect(gain); gain.connect(dest);
+          osc.start(now); osc.stop(now + 0.75);
+          trackNode(osc);
+        });
+      }
+
+      function playBaDumTss(ctx, dest) {
+        const now = ctx.currentTime;
+        [0, 0.16].forEach((offset, idx) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.frequency.setValueAtTime(idx === 0 ? 150 : 120, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(45, now + offset + 0.14);
+          g.gain.setValueAtTime(0.45, now + offset);
+          g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.15);
+          osc.connect(g); g.connect(dest);
+          osc.start(now + offset); osc.stop(now + offset + 0.16);
+          trackNode(osc);
+        });
+        const bufSize = ctx.sampleRate * 0.6;
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.2));
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 4500;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.32, now + 0.34);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+        noise.connect(hp); hp.connect(g); g.connect(dest);
+        noise.start(now + 0.34);
+        trackNode(noise);
+      }
+
+      function playLevelUp(ctx, dest) {
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n, now + i * 0.08);
+          g.gain.setValueAtTime(0.001, now + i * 0.08);
+          g.gain.linearRampToValueAtTime(0.28, now + i * 0.08 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+          osc.connect(g); g.connect(dest);
+          osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.26);
+          trackNode(osc);
+        });
+      }
+
+      function playBuzzer(ctx, dest) {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(92, now + 0.45);
+        g.gain.setValueAtTime(0.25, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(g); g.connect(dest);
+        osc.start(now); osc.stop(now + 0.5);
+        trackNode(osc);
+      }
+
+      function playLaser(ctx, dest) {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1400, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.28);
+        g.gain.setValueAtTime(0.3, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(g); g.connect(dest);
+        osc.start(now); osc.stop(now + 0.32);
+        trackNode(osc);
+      }
+
+      function playDramatic(ctx, dest) {
+        const now = ctx.currentTime;
+        [{ t: 0, f: 146.83, dur: 0.22 }, { t: 0.25, f: 146.83, dur: 0.22 }, { t: 0.5, f: 138.59, dur: 0.7 }].forEach((h) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(h.f, now + h.t);
+          lp.type = 'lowpass'; lp.frequency.value = 600;
+          g.gain.setValueAtTime(0.3, now + h.t);
+          g.gain.exponentialRampToValueAtTime(0.001, now + h.t + h.dur);
+          osc.connect(lp); lp.connect(g); g.connect(dest);
+          osc.start(now + h.t); osc.stop(now + h.t + h.dur + 0.02);
+          trackNode(osc);
+        });
+      }
+
+      function playClap(ctx, dest) {
+        const now = ctx.currentTime;
+        [0, 0.14, 0.28, 0.42].forEach((offset) => {
+          const bufSize = ctx.sampleRate * 0.1;
+          const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.025));
+          const noise = ctx.createBufferSource();
+          noise.buffer = buf;
+          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200;
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.38, now + offset);
+          noise.connect(bp); bp.connect(g); g.connect(dest);
+          noise.start(now + offset);
+          trackNode(noise);
+        });
+      }
+
+      function playPing(ctx, dest) {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1318.5, now + 0.09);
+        g.gain.setValueAtTime(0.25, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.connect(g); g.connect(dest);
+        osc.start(now); osc.stop(now + 0.42);
+        trackNode(osc);
+      }
+
+      function triggerSoundEffect(soundItem, btnEl) {
+        const ctx = ensureAudioContext();
+        if (btnEl) {
+          btnEl.classList.add('sound-btn-active');
+          setTimeout(() => btnEl.classList.remove('sound-btn-active'), 260);
+        }
+        if (soundItem.synth) soundItem.synth(ctx, state.soundboardGainNode);
+        else if (soundItem.audioBuffer) {
+          const src = ctx.createBufferSource();
+          src.buffer = soundItem.audioBuffer;
+          src.connect(state.soundboardGainNode);
+          src.start(0);
+          trackNode(src);
+        }
+        broadcastData({ type: 'soundboard', soundName: soundItem.name, emoji: soundItem.emoji || '🎵', from: state.profile.displayName });
+        showToast(`${soundItem.emoji || '🎵'} ${soundItem.name}`, 'info');
+      }
+
+      function stopAllSounds() {
+        state.activeSoundNodes.forEach((n) => { try { n.stop(); } catch (e) {} });
+        state.activeSoundNodes = [];
+      }
+
+      // ================== MEDIA CONTROLS ==================
+      async function toggleMic() {
+        ensureAudioContext();
+        if (!state.rawMicStream) {
+          try {
+            state.rawMicStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                deviceId: state.settings.audioInputId ? { exact: state.settings.audioInputId } : undefined,
+                noiseSuppression: state.settings.noiseSuppression,
+                echoCancellation: state.settings.echoCancellation,
+                autoGainControl: state.settings.autoGainControl
+              }
+            });
+            state.micSourceNode = state.audioCtx.createMediaStreamSource(state.rawMicStream);
+            state.micSourceNode.connect(state.micGainNode);
+            state.micEnabled = true;
+            applyMicMuteState();
+            updateVoiceUI();
+            renderParticipants();
+            refreshDeviceLists();
+            renegotiatePeersMedia();
+          } catch (err) {
+            showToast('Mikrofon icazəsi alınmadı.', 'error');
+          }
+        } else {
+          state.micEnabled = !state.micEnabled;
+          applyMicMuteState();
+          updateVoiceUI();
+          renderParticipants();
+        }
+      }
+
+      function applyMicMuteState() {
+        if (!state.micGainNode) return;
+        const shouldTransmit = state.micEnabled && (!state.settings.pttEnabled || state.pttPressed);
+        state.micGainNode.gain.value = shouldTransmit ? (state.settings.micGain / 100) : 0;
+      }
+
+      async function toggleCam() {
+        if (state.camEnabled && state.camStream) {
+          state.camStream.getTracks().forEach((t) => t.stop());
+          state.camStream = null;
+          state.camEnabled = false;
+          updateVoiceUI();
+          renderParticipants();
+          renegotiatePeersMedia();
+          return;
+        }
+        try {
+          const q = state.settings.camQuality;
+          const dims = q === '1080' ? { width: 1920, height: 1080, fps: 60 } : q === '480' ? { width: 640, height: 480, fps: 30 } : { width: 1280, height: 720, fps: 30 };
+          state.camStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              deviceId: state.settings.videoInputId ? { exact: state.settings.videoInputId } : undefined,
+              width: { ideal: dims.width },
+              height: { ideal: dims.height },
+              frameRate: { ideal: dims.fps }
+            }
+          });
+          state.camEnabled = true;
+          switchToVoiceView();
+          updateVoiceUI();
+          renderParticipants();
+          refreshDeviceLists();
+          renegotiatePeersMedia();
+        } catch (err) {
+          showToast('Kamera icazəsi verilmədi.', 'error');
+        }
+      }
+
+      // ================== SCREEN SHARE ==================
+      function openScreenSharePicker() {
+        state.pickerRes = state.settings.screenRes;
+        state.pickerFps = Number(state.settings.screenFps);
+        $('pickerScreenAudioToggle').checked = state.settings.screenAudio;
+        syncScreenPickerUI();
+        openModal('screenShareModal');
+      }
+
+      function syncScreenPickerUI() {
+        document.querySelectorAll('.res-opt-btn').forEach((btn) => {
+          const active = btn.dataset.res === state.pickerRes;
+          btn.className = `res-opt-btn px-3 py-2.5 rounded-xl border text-xs transition-all ${
+            active ? 'bg-[#5865f2] border-[#5865f2] font-bold text-white shadow-md shadow-[#5865f2]/25' : 'bg-[#1e1f22] border-white/10 font-semibold text-[#dbdee1] hover:border-[#5865f2]'
+          }`;
+        });
+        document.querySelectorAll('.fps-opt-btn').forEach((btn) => {
+          const active = Number(btn.dataset.fps) === state.pickerFps;
+          btn.className = `fps-opt-btn px-4 py-2.5 rounded-xl border text-xs transition-all ${
+            active ? 'bg-[#5865f2] border-[#5865f2] font-bold text-white shadow-md shadow-[#5865f2]/25' : 'bg-[#1e1f22] border-white/10 font-semibold text-[#dbdee1] hover:border-[#5865f2]'
+          }`;
+        });
+      }
+
+      async function startScreenShareWithSelectedOptions() {
+        state.settings.screenRes = state.pickerRes;
+        state.settings.screenFps = state.pickerFps;
+        state.settings.screenAudio = $('pickerScreenAudioToggle').checked;
+        try { localStorage.setItem('nx_settings', JSON.stringify(state.settings)); } catch (e) {}
+
+        closeModal('screenShareModal');
+        if (state.screenStream) cleanupScreenStreamOnly();
+
+        const [w, h] = state.settings.screenRes.split('x').map(Number);
+        const fps = Number(state.settings.screenFps);
+
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+          try {
+            const stream = await navigator.mediaDevices.getDisplayMedia({
+              video: { width: { ideal: w, max: 3840 }, height: { ideal: h, max: 2160 }, frameRate: { ideal: fps, max: 60 }, cursor: 'always' },
+              audio: state.settings.screenAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false
+            });
+            state.screenStream = stream;
+            state.screenEnabled = true;
+            state.isDemoScreen = false;
+            const vTrack = stream.getVideoTracks()[0];
+            if (vTrack) {
+              if ('contentHint' in vTrack) vTrack.contentHint = state.settings.degradation === 'maintain-resolution' ? 'detail' : 'motion';
+              vTrack.onended = () => stopScreenShare();
+            }
+            switchToVoiceView();
+            showFeaturedScreen(stream, `${state.profile.displayName}`, true, false);
+            updateVoiceUI();
+            renderParticipants();
+            pushScreenToPeers();
+            return;
+          } catch (err) {
+            launchPreviewDemoScreen(w, h, fps);
+            return;
+          }
+        } else {
+          launchPreviewDemoScreen(w, h, fps);
+        }
+      }
+
+      function launchPreviewDemoScreen(targetW, targetH, targetFps) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280; canvas.height = 720;
+        const ctx = canvas.getContext('2d');
+        let tick = 0, lastTime = performance.now(), frameCount = 0, measuredFps = targetFps;
+        const resTag = targetW === 3840 ? '4K UHD (3840×2160)' : targetW === 2560 ? '2K QHD (2560×1440)' : targetW === 1920 ? '1080p FHD' : '720p HD';
+
+        const drawFrame = (now) => {
+          tick += 0.03; frameCount++;
+          if (now - lastTime >= 1000) { measuredFps = Math.min(targetFps, frameCount); frameCount = 0; lastTime = now; }
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+          grad.addColorStop(0, '#0f111a'); grad.addColorStop(1, '#171929');
+          ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.save(); ctx.translate(640, 390);
+          for (let i = -18; i <= 18; i++) {
+            const bh = 35 + Math.sin(tick * 2.5 + i * 0.35) * 45 + Math.cos(tick * 1.4 - i * 0.2) * 25;
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(88, 101, 242, 0.85)' : 'rgba(139, 92, 246, 0.75)';
+            ctx.fillRect(i * 22 - 6, -bh, 12, bh * 2);
+          }
+          ctx.restore();
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 26px Inter, sans-serif';
+          ctx.fillText('Noxis • Demo Stream', 56, 78);
+          ctx.fillStyle = '#9ea8ff'; ctx.font = '600 18px monospace';
+          ctx.fillText(`${resTag}  |  ${targetFps} FPS (Live: ${measuredFps} FPS)`, 56, 112);
+          if (state.isDemoScreen) state.demoCanvasRaf = requestAnimationFrame(drawFrame);
+        };
+
+        state.isDemoScreen = true;
+        state.demoCanvasRaf = requestAnimationFrame(drawFrame);
+        const stream = canvas.captureStream(targetFps);
+        state.screenStream = stream; state.screenEnabled = true;
+        switchToVoiceView();
+        showFeaturedScreen(stream, `${state.profile.displayName} (Demo)`, true, true);
+        updateVoiceUI();
+        renderParticipants();
+        pushScreenToPeers();
+      }
+
+      function cleanupScreenStreamOnly() {
+        state.isDemoScreen = false;
+        if (state.demoCanvasRaf) { cancelAnimationFrame(state.demoCanvasRaf); state.demoCanvasRaf = null; }
+        if (state.screenStream) { state.screenStream.getTracks().forEach((tr) => tr.stop()); state.screenStream = null; }
+      }
+
+      function stopScreenShare() {
+        cleanupScreenStreamOnly();
+        state.screenEnabled = false;
+        hideFeaturedScreen();
+        updateVoiceUI();
+        renderParticipants();
+        broadcastData({ type: 'screen-stopped' });
+        state.peers.forEach((p) => { if (p.screenCall) { try { p.screenCall.close(); } catch (e) {} p.screenCall = null; } });
+      }
+
+      let statsInterval = null;
+      function showFeaturedScreen(stream, label, isLocal, isDemo) {
+        const stage = $('screenShareStage'), vid = $('featuredScreenVideo');
+        vid.srcObject = stream; vid.muted = isLocal;
+        $('screenSharerLabel').textContent = label;
+        $('stopScreenFromStageBtn').classList.toggle('hidden', !isLocal);
+        $('changeScreenQualityBtn').classList.toggle('hidden', !isLocal);
+        stage.classList.remove('hidden');
+
+        if (statsInterval) clearInterval(statsInterval);
+        const updateStats = () => {
+          const track = stream.getVideoTracks()[0];
+          if (!track) return;
+          const s = track.getSettings ? track.getSettings() : {};
+          const [tw, th] = state.settings.screenRes.split('x');
+          const w = isDemo ? tw : (s.width || vid.videoWidth || tw);
+          const h = isDemo ? th : (s.height || vid.videoHeight || th);
+          const fps = isDemo ? state.settings.screenFps : (s.frameRate ? Math.round(s.frameRate) : state.settings.screenFps);
+          $('liveStreamStats').textContent = `${w}×${h} • ${fps} FPS • ${state.settings.screenBitrate} Mbps`;
+        };
+        updateStats();
+        statsInterval = setInterval(updateStats, 1500);
+      }
+
+      function hideFeaturedScreen() {
+        if (statsInterval) clearInterval(statsInterval);
+        $('featuredScreenVideo').srcObject = null;
+        $('screenShareStage').classList.add('hidden');
+      }
+
+      function applySenderBitrate(pc) {
+        if (!pc || !pc.getSenders) return;
+        const maxBps = Number(state.settings.screenBitrate) * 1000 * 1000;
+        pc.getSenders().forEach(async (sender) => {
+          if (sender.track && sender.track.kind === 'video') {
+            try {
+              const params = sender.getParameters();
+              if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+              params.encodings[0].maxBitrate = maxBps;
+              params.encodings[0].maxFramerate = Number(state.settings.screenFps);
+              params.degradationPreference = state.settings.degradation;
+              await sender.setParameters(params);
+            } catch (e) {}
+          }
+        });
+      }
+
+      // ================== P2P WEBRTC ==================
+      function initPeerJS() {
+        const myCode = generateShortCode();
+        state.myPeerId = myCode;
+        state.voiceChannels.forEach((ch, idx) => { if (!ch.code) ch.code = idx === 0 ? myCode : generateShortCode(); });
+        updateHeaderAndCodes();
+
+        if (typeof Peer === 'undefined') {
+          setP2PStatus('local', t('localMode'), 'WebRTC + Soundboard');
+          return;
+        }
+        try {
+          const peer = new Peer(myCode, {
+            debug: 0,
+            config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
+          });
+          state.peer = peer;
+          const fallbackTimer = setTimeout(() => { if (!state.p2pReady) setP2PStatus('local', t('localMode'), 'HTTPS P2P'); }, 5500);
+
+          peer.on('open', (id) => {
+            clearTimeout(fallbackTimer);
+            state.myPeerId = id; state.p2pReady = true;
+            const activeCh = getActiveVoiceChannel();
+            if (activeCh) activeCh.code = id;
+            updateHeaderAndCodes();
+            setP2PStatus('online', t('p2pActive'), `ID: ${id}`);
+            const urlRoom = getRoomFromUrl();
+            if (urlRoom && urlRoom !== id) connectToPeer(urlRoom);
+          });
+
+          peer.on('connection', (conn) => setupDataConnection(conn));
+          peer.on('call', (call) => {
+            if (call.metadata && call.metadata.kind === 'screen') {
+              call.answer();
+              call.on('stream', (remoteScreen) => {
+                const p = state.peers.get(call.peer);
+                switchToVoiceView();
+                showFeaturedScreen(remoteScreen, p ? p.name : 'Screen', false, false);
+              });
+            } else {
+              call.answer(buildCombinedOutgoingStream());
+              attachRemoteMediaCall(call);
+            }
+          });
+          peer.on('error', () => { if (!state.p2pReady) setP2PStatus('local', t('localMode'), 'WebRTC + Soundboard'); });
+        } catch (e) {
+          setP2PStatus('local', t('localMode'), 'WebRTC + Soundboard');
+        }
+      }
+
+      function setP2PStatus(mode, title, sub) {
+        $('p2pStatusTitle').textContent = title;
+        $('p2pStatusSub').textContent = sub;
+        $('p2pStatusDot').className = 'w-2 h-2 rounded-full shrink-0 ' + (mode === 'online' ? 'bg-[#23a559]' : mode === 'local' ? 'bg-[#5865f2]' : 'bg-[#f0b232] pulse-dot');
+      }
+
+      function getRoomFromUrl() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('room')) return params.get('room').trim();
+          if (window.location.hash.startsWith('#room=')) return window.location.hash.slice(6).trim();
+        } catch (e) {}
+        return '';
+      }
+
+      function buildCombinedOutgoingStream() {
+        ensureAudioContext();
+        const combined = new MediaStream();
+        if (state.mixedAudioStream) state.mixedAudioStream.getAudioTracks().forEach((tr) => combined.addTrack(tr));
+        if (state.camStream) state.camStream.getVideoTracks().forEach((tr) => combined.addTrack(tr));
+        return combined;
+      }
+
+      function connectToPeer(targetCode) {
+        if (!state.peer || !state.p2pReady) {
+          showToast('P2P bağlantısı üçün HTTPS host-da açın.', 'warn');
+          return;
+        }
+        if (targetCode === state.myPeerId) return;
+        const conn = state.peer.connect(targetCode, { reliable: true });
+        setupDataConnection(conn);
+        const call = state.peer.call(targetCode, buildCombinedOutgoingStream(), { metadata: { kind: 'av', name: state.profile.displayName } });
+        if (call) attachRemoteMediaCall(call);
+      }
+
+      function setupDataConnection(conn) {
+        conn.on('open', () => {
+          const p = ensurePeerEntry(conn.peer);
+          p.dataConn = conn;
+          conn.send({ type: 'hello', name: state.profile.displayName, color: state.profile.bannerColor });
+          if (state.screenEnabled && state.screenStream) {
+            const sc = state.peer.call(conn.peer, state.screenStream, { metadata: { kind: 'screen' } });
+            if (sc) { p.screenCall = sc; if (sc.peerConnection) applySenderBitrate(sc.peerConnection); }
+          }
+          renderParticipants();
+        });
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          const p = ensurePeerEntry(conn.peer);
+          if (msg.type === 'hello') { p.name = msg.name || 'User'; p.color = msg.color || '#23a559'; renderParticipants(); }
+          else if (msg.type === 'chat') addSideChatMessage(msg.author || p.name, msg.text, false);
+          else if (msg.type === 'text-channel-msg') {
+            const ch = state.textChannels.find((c) => c.id === msg.channelId) || state.textChannels[0];
+            if (ch) {
+              ch.messages.push({ id: Date.now() + Math.random(), author: msg.author || p.name, text: msg.text, system: false, time: formatTime(new Date()) });
+              if (state.activeView === 'text' && state.activeTextChannelId === ch.id) renderMainTextChannel();
+            }
+          } else if (msg.type === 'soundboard') showToast(`${msg.emoji} ${msg.from}: ${msg.soundName}`, 'info');
+          else if (msg.type === 'screen-stopped') hideFeaturedScreen();
+        });
+        conn.on('close', () => {
+          const p = state.peers.get(conn.peer);
+          if (p) { if (p.audioEl) p.audioEl.remove(); state.peers.delete(conn.peer); renderParticipants(); }
+        });
+      }
+
+      function ensurePeerEntry(peerId) {
+        if (!state.peers.has(peerId)) {
+          state.peers.set(peerId, { id: peerId, name: 'User-' + peerId.slice(-4), color: '#23a559', dataConn: null, mediaCall: null, screenCall: null, stream: null, volume: 100, muted: false, audioEl: null });
+        }
+        return state.peers.get(peerId);
+      }
+
+      function attachRemoteMediaCall(call) {
+        const p = ensurePeerEntry(call.peer);
+        p.mediaCall = call;
+        if (call.metadata && call.metadata.name) p.name = call.metadata.name;
+        call.on('stream', (remoteStream) => {
+          p.stream = remoteStream;
+          if (!p.audioEl) { const a = document.createElement('audio'); a.autoplay = true; document.body.appendChild(a); p.audioEl = a; }
+          p.audioEl.srcObject = remoteStream;
+          applyPeerVolume(p);
+          renderParticipants();
+        });
+      }
+
+      function renegotiatePeersMedia() {
+        if (!state.peer || !state.p2pReady) return;
+        const outgoing = buildCombinedOutgoingStream();
+        state.peers.forEach((p) => { try { const c = state.peer.call(p.id, outgoing, { metadata: { kind: 'av', name: state.profile.displayName } }); if (c) attachRemoteMediaCall(c); } catch (e) {} });
+      }
+
+      function pushScreenToPeers() {
+        if (!state.peer || !state.p2pReady || !state.screenStream) return;
+        state.peers.forEach((p) => {
+          try {
+            const sc = state.peer.call(p.id, state.screenStream, { metadata: { kind: 'screen' } });
+            if (sc) { p.screenCall = sc; setTimeout(() => { if (sc.peerConnection) applySenderBitrate(sc.peerConnection); }, 800); }
+          } catch (e) {}
+        });
+      }
+
+      function broadcastData(payload) {
+        state.peers.forEach((p) => { if (p.dataConn && p.dataConn.open) { try { p.dataConn.send(payload); } catch (e) {} } });
+      }
+
+      function applyPeerVolume(p) {
+        if (!p.audioEl) return;
+        p.audioEl.volume = (state.deafened || p.muted) ? 0 : Math.min(1, (p.volume / 100) * (state.settings.masterVolume / 100));
+        if (state.settings.audioOutputId && typeof p.audioEl.setSinkId === 'function') p.audioEl.setSinkId(state.settings.audioOutputId).catch(() => {});
+      }
+
+      async function refreshDeviceLists() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          fillSelect($('audioInputSelect'), devices.filter((d) => d.kind === 'audioinput'), state.settings.audioInputId, 'Default Mic');
+          fillSelect($('audioOutputSelect'), devices.filter((d) => d.kind === 'audiooutput'), state.settings.audioOutputId, 'Default Speaker');
+          fillSelect($('videoInputSelect'), devices.filter((d) => d.kind === 'videoinput'), state.settings.videoInputId, 'Default Camera');
+        } catch (e) {}
+      }
+
+      function fillSelect(sel, list, currentVal, fallbackLabel) {
+        sel.innerHTML = '';
+        if (!list.length) { const opt = document.createElement('option'); opt.value = ''; opt.textContent = fallbackLabel; sel.appendChild(opt); return; }
+        list.forEach((d, i) => {
+          const opt = document.createElement('option'); opt.value = d.deviceId; opt.textContent = d.label || `${fallbackLabel} ${i + 1}`;
+          if (d.deviceId === currentVal) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      // ================== VIEWS & RENDERERS ==================
+      function getActiveVoiceChannel() { return state.voiceChannels.find((c) => c.id === state.activeVoiceChannelId) || state.voiceChannels[0]; }
+      function getActiveTextChannel() { return state.textChannels.find((c) => c.id === state.activeTextChannelId) || state.textChannels[0]; }
+
+      function switchToVoiceView() {
+        state.activeView = 'voice';
+        $('voiceStageView').classList.remove('hidden');
+        $('textChannelView').classList.add('hidden');
+        updateHeaderAndCodes();
+        renderChannels();
+      }
+
+      function switchToTextView(channelId) {
+        state.activeView = 'text';
+        state.activeTextChannelId = channelId;
+        $('voiceStageView').classList.add('hidden');
+        $('textChannelView').classList.remove('hidden');
+        updateHeaderAndCodes();
+        renderChannels();
+        renderMainTextChannel();
+      }
+
+      function updateHeaderAndCodes() {
+        const vch = getActiveVoiceChannel();
+        const code = (vch && vch.code) || state.myPeerId || 'nx-local';
+        $('roomCodeText').textContent = code;
+        $('connectedChannelLabel').textContent = vch ? vch.name : 'Ümumi Otaq';
+        $('voiceConnectedBar').classList.remove('hidden');
+
+        if (state.activeView === 'text') {
+          const tch = getActiveTextChannel();
+          $('activeChannelTitle').textContent = tch ? tch.name : 'ümumi-çat';
+          $('activeChannelIconWrap').innerHTML = '<i data-lucide="hash" class="w-5 h-5"></i>';
+          $('mainTextInput').placeholder = `#${tch ? tch.name : 'ümumi-çat'}...`;
+        } else {
+          $('activeChannelTitle').textContent = vch ? vch.name : 'Ümumi Otaq';
+          $('activeChannelIconWrap').innerHTML = '<i data-lucide="volume-2" class="w-5 h-5"></i>';
+        }
+
+        const res = state.settings.screenRes, fps = state.settings.screenFps;
+        const shortRes = res === '3840x2160' ? '4K' : res === '2560x1440' ? '2K' : res === '1920x1080' ? '1080p' : '720p';
+        $('qualityBadgeText').textContent = `${shortRes} • ${fps} FPS`;
+        lucide.createIcons();
+      }
+
+      function renderChannels() {
+        const tList = $('textChannelList'); tList.innerHTML = '';
+        state.textChannels.forEach((ch) => {
+          const active = state.activeView === 'text' && ch.id === state.activeTextChannelId;
+          const btn = document.createElement('button');
+          btn.className = `w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm transition-colors ${active ? 'bg-[#3f4147] text-white font-semibold' : 'text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1]'}`;
+          btn.innerHTML = `<i data-lucide="hash" class="w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#80848e]'}"></i><span class="truncate">${escapeHtml(ch.name)}</span>`;
+          btn.addEventListener('click', () => { switchToTextView(ch.id); closeMobileSidebars(); });
+          tList.appendChild(btn);
+        });
+
+        const vList = $('voiceChannelList'); vList.innerHTML = '';
+        state.voiceChannels.forEach((ch) => {
+          const connected = ch.id === state.activeVoiceChannelId;
+          const active = state.activeView === 'voice' && connected;
+          const btn = document.createElement('button');
+          btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm transition-colors ${active ? 'bg-[#3f4147] text-white font-semibold' : 'text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1]'}`;
+          btn.innerHTML = `<span class="flex items-center gap-2 min-w-0"><i data-lucide="volume-2" class="w-4 h-4 shrink-0 ${connected ? 'text-[#23a559]' : 'text-[#80848e]'}"></i><span class="truncate">${escapeHtml(ch.name)}</span></span><span class="text-[10px] px-1.5 py-0.5 rounded bg-black/25 text-[#949ba4] shrink-0">${connected ? (1 + state.peers.size) : 0}</span>`;
+          btn.addEventListener('click', () => { state.activeVoiceChannelId = ch.id; switchToVoiceView(); renderParticipants(); closeMobileSidebars(); });
+          vList.appendChild(btn);
+        });
+        lucide.createIcons();
+      }
+
+      function renderMainTextChannel() {
+        const ch = getActiveTextChannel(), box = $('mainTextMessages');
+        box.innerHTML = '';
+        if (!ch) return;
+        ch.messages.forEach((m) => {
+          const div = document.createElement('div');
+          if (m.system) {
+            div.className = 'text-xs text-[#949ba4] bg-[#2b2d31] rounded-xl px-3.5 py-2.5 border border-white/5';
+            div.innerHTML = `<span class="font-semibold text-white">${escapeHtml(m.author)}</span> • ${escapeHtml(m.text)} <span class="text-[10px] opacity-60 ml-1">${m.time}</span>`;
+          } else {
+            const initials = (m.author || 'R').slice(0, 2).toUpperCase();
+            div.className = 'flex items-start gap-3';
+            div.innerHTML = `<div class="w-9 h-9 rounded-full bg-[#5865f2] flex items-center justify-center text-xs font-bold text-white shrink-0 mt-0.5">${escapeHtml(initials)}</div><div class="min-w-0 flex-1"><div class="flex items-baseline gap-2"><span class="font-semibold text-sm text-white">${escapeHtml(m.author)}</span><span class="text-[11px] text-[#949ba4]">${m.time}</span></div><div class="text-sm text-[#dbdee1] break-words leading-relaxed mt-0.5">${escapeHtml(m.text)}</div></div>`;
+          }
+          box.appendChild(div);
+        });
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function renderParticipants() {
+        const grid = $('participantGrid'); grid.innerHTML = '';
+        const p = state.profile;
+
+        const selfCard = document.createElement('div');
+        selfCard.dataset.participantId = 'self';
+        selfCard.className = 'relative rounded-2xl bg-[#232428] border border-white/10 overflow-hidden aspect-video flex flex-col items-center justify-center shadow-lg';
+
+        if (state.camEnabled && state.camStream) {
+          const vid = document.createElement('video');
+          vid.autoplay = true; vid.playsInline = true; vid.muted = true; vid.srcObject = state.camStream;
+          vid.className = `w-full h-full object-cover ${state.settings.mirrorCam ? 'video-mirror' : ''}`;
+          selfCard.appendChild(vid);
+        } else {
+          const initials = (p.displayName || 'R').slice(0, 2).toUpperCase();
+          const avatarHtml = p.avatarDataUrl
+            ? `<img src="${p.avatarDataUrl}" alt="" class="avatar-ring w-20 h-20 rounded-full object-cover transition-all" />`
+            : `<div class="avatar-ring w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold text-white transition-all" style="background:${p.bannerColor}">${escapeHtml(initials)}</div>`;
+          selfCard.innerHTML = `<div class="flex flex-col items-center pb-5">${avatarHtml}<div class="mt-2.5 text-xs text-[#949ba4]">${state.micEnabled ? t('micOn') : t('micOff')}</div></div>`;
+        }
+
+        const plate = document.createElement('div');
+        plate.className = 'absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none';
+        plate.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-sm text-xs font-semibold text-white flex items-center gap-1.5 truncate"><span>${escapeHtml(p.displayName)} (${t('youTag')})</span>${state.screenEnabled ? '<span class="px-1.5 py-0.5 rounded bg-[#da373c] text-[10px] font-bold">LIVE</span>' : ''}</span><span class="flex items-center gap-1">${!state.micEnabled ? '<span class="p-1.5 rounded-lg bg-[#da373c]/85 text-white"><i data-lucide="mic-off" class="w-3.5 h-3.5"></i></span>' : ''}${state.deafened ? '<span class="p-1.5 rounded-lg bg-[#da373c]/85 text-white"><i data-lucide="headphone-off" class="w-3.5 h-3.5"></i></span>' : ''}</span>`;
+        selfCard.appendChild(plate);
+        grid.appendChild(selfCard);
+
+        state.peers.forEach((peer) => {
+          const card = document.createElement('div');
+          card.dataset.participantId = peer.id;
+          card.className = 'relative rounded-2xl bg-[#232428] border border-white/10 overflow-hidden aspect-video flex flex-col items-center justify-center shadow-lg';
+          const hasVideo = peer.stream && peer.stream.getVideoTracks().length > 0;
+          if (hasVideo) {
+            const vid = document.createElement('video');
+            vid.autoplay = true; vid.playsInline = true; vid.muted = true; vid.srcObject = peer.stream;
+            vid.className = 'w-full h-full object-cover';
+            card.appendChild(vid);
+          } else {
+            card.innerHTML = `<div class="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold text-white" style="background:${peer.color}">${escapeHtml((peer.name || 'U').slice(0, 2).toUpperCase())}</div><div class="mt-3 text-xs text-[#23a559]">P2P</div>`;
+          }
+          const controls = document.createElement('div');
+          controls.className = 'absolute top-2.5 right-2.5 flex items-center gap-1.5 bg-black/75 backdrop-blur-sm px-2.5 py-1.5 rounded-lg border border-white/10';
+          controls.innerHTML = `<button data-mute-peer="${peer.id}" class="text-white hover:text-[#f0b232]"><i data-lucide="${peer.muted ? 'volume-x' : 'volume-2'}" class="w-3.5 h-3.5"></i></button><input data-vol-peer="${peer.id}" type="range" min="0" max="200" value="${peer.volume}" class="w-16 h-1" /><span class="text-[10px] font-mono text-[#b5bac1] w-7 text-right">${peer.volume}%</span>`;
+          card.appendChild(controls);
+          const peerPlate = document.createElement('div');
+          peerPlate.className = 'absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-sm text-xs font-semibold text-white';
+          peerPlate.textContent = peer.name;
+          card.appendChild(peerPlate);
+          grid.appendChild(card);
+        });
+
+        if (state.peers.size === 0) {
+          const inviteCard = document.createElement('button');
+          inviteCard.type = 'button';
+          inviteCard.className = 'rounded-2xl border-2 border-dashed border-white/10 hover:border-[#5865f2]/60 bg-[#1a1b1e]/70 hover:bg-[#232428] aspect-video flex flex-col items-center justify-center gap-2.5 p-4 transition-all text-center group';
+          inviteCard.innerHTML = `<div class="w-12 h-12 rounded-full bg-[#5865f2]/15 text-[#9ea8ff] group-hover:bg-[#5865f2] group-hover:text-white flex items-center justify-center transition-colors"><i data-lucide="user-plus" class="w-6 h-6"></i></div><div><div class="text-sm font-semibold text-white">${escapeHtml(t('inviteCardTitle'))}</div><div class="text-xs text-[#949ba4] mt-0.5">${escapeHtml(t('inviteCardSub'))}</div></div>`;
+          inviteCard.addEventListener('click', openInviteModal);
+          grid.appendChild(inviteCard);
+        }
+
+        grid.querySelectorAll('[data-vol-peer]').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const peer = state.peers.get(e.target.dataset.volPeer);
+            if (!peer) return;
+            peer.volume = Number(e.target.value);
+            e.target.nextElementSibling.textContent = peer.volume + '%';
+            applyPeerVolume(peer);
+          });
+        });
+        grid.querySelectorAll('[data-mute-peer]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const peer = state.peers.get(e.currentTarget.dataset.mutePeer);
+            if (!peer) return;
+            peer.muted = !peer.muted; applyPeerVolume(peer); renderParticipants();
+          });
+        });
+        lucide.createIcons();
+      }
+
+      function renderSoundboard() {
+        const grid = $('soundboardGrid'); grid.innerHTML = '';
+        [...BUILTIN_SOUNDS, ...state.customSounds].forEach((s) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `relative flex flex-col items-center justify-center gap-1 p-3 rounded-xl bg-gradient-to-br ${s.color || 'from-[#5865f2]/20 to-indigo-500/20 border-[#5865f2]/30'} border hover:brightness-125 active:scale-95 transition-all text-center`;
+          btn.innerHTML = `${s.key ? `<span class="absolute top-1.5 right-2 text-[10px] font-mono text-white/50">${s.key}</span>` : ''}<span class="text-xl leading-none">${s.emoji || '🎵'}</span><span class="text-xs font-semibold text-white truncate max-w-full">${escapeHtml(s.name)}</span>`;
+          btn.addEventListener('click', () => triggerSoundEffect(s, btn));
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderSideChat() {
+        const box = $('chatMessages'); box.innerHTML = '';
+        state.messages.forEach((m) => {
+          const div = document.createElement('div');
+          if (m.system) {
+            div.className = 'text-xs text-[#949ba4] bg-[#232428] rounded-lg px-3 py-2 border border-white/5';
+            div.innerHTML = `<span class="font-semibold text-[#b5bac1]">${escapeHtml(m.author)}</span> ${escapeHtml(m.text)} <span class="text-[10px] opacity-60 ml-1">${m.time}</span>`;
+          } else {
+            div.className = 'space-y-0.5';
+            div.innerHTML = `<div class="flex items-baseline gap-2"><span class="font-semibold text-xs text-[#9ea8ff]">${escapeHtml(m.author)}</span><span class="text-[10px] text-[#949ba4]">${m.time}</span></div><div class="text-[13px] text-[#dbdee1] break-words">${escapeHtml(m.text)}</div>`;
+          }
+          box.appendChild(div);
+        });
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function addSideChatMessage(author, text, system = false) {
+        state.messages.push({ id: Date.now() + Math.random(), author, text, system, time: formatTime(new Date()) });
+        renderSideChat();
+        if (!state.chatOpen && !system) $('chatUnreadDot').classList.remove('hidden');
+      }
+
+      function updateVoiceUI() {
+        const micBtn = $('toggleMicBtn');
+        micBtn.className = `relative w-12 h-12 rounded-full flex items-center justify-center transition-all border ${state.micEnabled ? 'bg-[#23a559]/20 border-[#23a559]/50 text-[#a4f5c4]' : 'bg-[#da373c]/20 border-[#da373c]/40 text-[#ff9ea1]'}`;
+        $('micIcon').setAttribute('data-lucide', state.micEnabled ? 'mic' : 'mic-off');
+        $('micActiveRing').classList.toggle('hidden', !state.micEnabled);
+
+        $('miniMicBtn').innerHTML = `<i data-lucide="${state.micEnabled ? 'mic' : 'mic-off'}" class="w-4 h-4 ${state.micEnabled ? 'text-[#23a559]' : 'text-[#da373c]'}"></i>`;
+        $('miniDeafenBtn').innerHTML = `<i data-lucide="${state.deafened ? 'headphone-off' : 'headphones'}" class="w-4 h-4 ${state.deafened ? 'text-[#da373c]' : ''}"></i>`;
+
+        const camBtn = $('toggleCamBtn');
+        camBtn.className = `w-12 h-12 rounded-full flex items-center justify-center transition-all border ${state.camEnabled ? 'bg-[#23a559]/20 border-[#23a559]/50 text-[#a4f5c4]' : 'bg-[#313338] hover:bg-[#3f4147] border-white/5 text-white'}`;
+        $('camIcon').setAttribute('data-lucide', state.camEnabled ? 'video' : 'video-off');
+
+        const scrBtn = $('toggleScreenBtn');
+        scrBtn.className = `w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg ${state.screenEnabled ? 'bg-[#da373c] hover:bg-[#b82d31] text-white shadow-[#da373c]/25' : 'bg-[#5865f2] hover:bg-[#4752c4] text-white shadow-[#5865f2]/25'}`;
+        $('screenIcon').setAttribute('data-lucide', state.screenEnabled ? 'monitor-off' : 'monitor-up');
+
+        const pttBadge = $('pttBadge');
+        if (state.settings.pttEnabled) {
+          pttBadge.classList.remove('hidden'); pttBadge.classList.add('flex');
+          const keyLabel = state.settings.pttKey === 'Space' ? 'SPACE' : state.settings.pttKey.replace('Key', '');
+          $('pttBadgeText').textContent = state.pttPressed ? `● ${keyLabel}` : keyLabel;
+        } else {
+          pttBadge.classList.add('hidden'); pttBadge.classList.remove('flex');
+        }
+        updateHeaderAndCodes();
+        lucide.createIcons();
+      }
+
+      // ================== FULL SETTINGS PAGE NAVIGATION ==================
+      function openSettingsPage(tab = 'account') {
+        hideProfilePopover();
+        syncSettingsInputs();
+        syncProfileEditorInputs();
+        updateAccountTabDisplays();
+        refreshDeviceLists();
+        switchSettingsTab(tab);
+        const modal = $('settingsModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeSettingsPage() {
+        const modal = $('settingsModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function updateSettingsHeaderTitle() {
+        const map = {
+          account: t('navAccount'),
+          profile: t('navProfile'),
+          audio: t('navAudio'),
+          video: t('navVideo'),
+          language: t('navLanguage')
+        };
+        $('settingsHeaderTitle').textContent = map[state.activeSettingsTab] || t('navAccount');
+      }
+
+      function switchSettingsTab(tab) {
+        state.activeSettingsTab = tab;
+        document.querySelectorAll('.settings-nav-item').forEach((btn) => {
+          const active = btn.dataset.settingsTab === tab;
+          btn.classList.toggle('bg-[#232428]', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('text-[#949ba4]', !active);
+        });
+        ['account', 'profile', 'audio', 'video', 'language'].forEach((name) => {
+          const pane = $('settingsTab' + name.charAt(0).toUpperCase() + name.slice(1));
+          if (pane) pane.classList.toggle('hidden', name !== tab);
+        });
+        updateSettingsHeaderTitle();
+      }
+
+      function syncSettingsInputs() {
+        const s = state.settings;
+        $('micGainSlider').value = s.micGain; $('micGainVal').textContent = s.micGain + '%';
+        $('masterVolumeSlider').value = s.masterVolume; $('masterVolumeVal').textContent = s.masterVolume + '%';
+        $('noiseSuppressionToggle').checked = s.noiseSuppression;
+        $('echoCancellationToggle').checked = s.echoCancellation;
+        $('autoGainToggle').checked = s.autoGainControl;
+        $('pttToggle').checked = s.pttEnabled;
+        $('pttKeySelect').value = s.pttKey;
+        $('camQualitySelect').value = s.camQuality;
+        $('mirrorCamToggle').checked = s.mirrorCam;
+        $('screenResSelect').value = s.screenRes;
+        $('screenFpsSelect').value = String(s.screenFps);
+        $('screenBitrateSlider').value = s.screenBitrate; $('bitrateVal').textContent = s.screenBitrate + ' Mbps';
+        $('degradationSelect').value = s.degradation;
+        $('screenAudioToggle').checked = s.screenAudio;
+      }
+
+      function saveMediaSettings() {
+        const s = state.settings;
+        s.audioInputId = $('audioInputSelect').value;
+        s.audioOutputId = $('audioOutputSelect').value;
+        s.videoInputId = $('videoInputSelect').value;
+        s.noiseSuppression = $('noiseSuppressionToggle').checked;
+        s.echoCancellation = $('echoCancellationToggle').checked;
+        s.autoGainControl = $('autoGainToggle').checked;
+        s.pttEnabled = $('pttToggle').checked;
+        s.pttKey = $('pttKeySelect').value;
+        s.camQuality = $('camQualitySelect').value;
+        s.mirrorCam = $('mirrorCamToggle').checked;
+        s.screenRes = $('screenResSelect').value;
+        s.screenFps = Number($('screenFpsSelect').value);
+        s.screenBitrate = Number($('screenBitrateSlider').value);
+        s.degradation = $('degradationSelect').value;
+        s.screenAudio = $('screenAudioToggle').checked;
+        try { localStorage.setItem('nx_settings', JSON.stringify(s)); } catch (e) {}
+
+        applyMicMuteState();
+        state.peers.forEach((p) => { applyPeerVolume(p); if (p.screenCall && p.screenCall.peerConnection) applySenderBitrate(p.screenCall.peerConnection); });
+        updateVoiceUI();
+        renderParticipants();
+        showToast(t('savedToast'), 'success');
+      }
+
+      // ================== PROFILE POPOVER ==================
+      function toggleProfilePopover() {
+        const pop = $('profilePopover');
+        const opening = pop.classList.contains('hidden');
+        if (opening) {
+          updateProfileDisplays();
+          pop.classList.remove('hidden');
+        } else {
+          hideProfilePopover();
+        }
+      }
+      function hideProfilePopover() {
+        $('profilePopover').classList.add('hidden');
+        $('statusPickerSubmenu').classList.add('hidden');
+      }
+
+      // ================== MODALS ==================
+      function openModal(id) { const el = $(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+      function closeModal(id) { const el = $(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+      function openInviteModal() {
+        const ch = getActiveVoiceChannel();
+        const code = (ch && ch.code) || state.myPeerId || 'nx-local';
+        $('inviteCodeField').value = code;
+        let baseUrl = 'https://noxis-app.netlify.app/';
+        try { if (window.location.protocol.startsWith('http')) baseUrl = window.location.origin + window.location.pathname; } catch (e) {}
+        $('inviteLinkField').value = `${baseUrl}?room=${encodeURIComponent(code)}`;
+        openModal('inviteModal');
+      }
+
+      function closeMobileSidebars() {
+        $('leftSidebar').classList.add('-translate-x-full');
+        $('mobileBackdrop').classList.add('hidden');
+      }
+
+      function toggleSoundboard() {
+        switchToVoiceView();
+        state.soundboardOpen = !state.soundboardOpen;
+        $('soundboardPanel').classList.toggle('hidden', !state.soundboardOpen);
+      }
+
+      function toggleSideChat() {
+        state.chatOpen = !state.chatOpen;
+        const sidebar = $('chatSidebar');
+        if (state.chatOpen) { sidebar.classList.remove('hidden', 'translate-x-full'); $('chatUnreadDot').classList.add('hidden'); }
+        else { sidebar.classList.add('translate-x-full'); setTimeout(() => { if (!state.chatOpen) sidebar.classList.add('hidden'); }, 200); }
+      }
+
+      // ================== EVENT LISTENERS ==================
+      $('profilePopoverTrigger').addEventListener('click', (e) => { e.stopPropagation(); toggleProfilePopover(); });
+      document.addEventListener('click', (e) => {
+        const pop = $('profilePopover');
+        if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !$('profilePopoverTrigger').contains(e.target)) {
+          hideProfilePopover();
+        }
+      });
+
+      $('popoverEditProfileBtn').addEventListener('click', () => openSettingsPage('profile'));
+      $('quickStatusBubbleBtn').addEventListener('click', () => openSettingsPage('profile'));
+      $('popoverOpenSettingsBtn').addEventListener('click', () => openSettingsPage('account'));
+      $('popoverStatusToggleBtn').addEventListener('click', () => {
+        $('statusPickerSubmenu').classList.toggle('hidden');
+      });
+
+      document.querySelectorAll('[data-set-status]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.profile.status = btn.dataset.setStatus;
+          persistProfile();
+          updateProfileDisplays();
+          $('statusPickerSubmenu').classList.add('hidden');
+        });
+      });
+
+      // Settings Page listeners
+      $('openSettingsBtn').addEventListener('click', () => openSettingsPage('account'));
+      $('dockSettingsBtn').addEventListener('click', () => openSettingsPage('audio'));
+      $('settingsNavProfileBtn').addEventListener('click', () => switchSettingsTab('profile'));
+      $('closeSettingsModal').addEventListener('click', closeSettingsPage);
+      $('closeSettingsMobileBtn').addEventListener('click', closeSettingsPage);
+
+      document.querySelectorAll('.settings-nav-item').forEach((btn) => {
+        btn.addEventListener('click', () => switchSettingsTab(btn.dataset.settingsTab));
+      });
+
+      $('settingsSearchInput').addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('.settings-nav-item').forEach((btn) => {
+          const txt = btn.textContent.toLowerCase();
+          btn.classList.toggle('hidden', q !== '' && !txt.includes(q));
+        });
+      });
+
+      // Account inline reveal & edit
+      $('toggleRevealEmailBtn').addEventListener('click', () => { state.revealEmail = !state.revealEmail; updateAccountTabDisplays(); });
+      $('toggleRevealPhoneBtn').addEventListener('click', () => { state.revealPhone = !state.revealPhone; updateAccountTabDisplays(); });
+
+      document.querySelectorAll('[data-edit-field]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const field = btn.dataset.editField;
+          state.editingAccountField = field;
+          const labels = { username: t('labelUsername'), email: t('labelEmail'), phone: t('labelPhone') };
+          $('accountInlineEditLabel').textContent = labels[field] || field;
+          $('accountInlineEditInput').value = state.profile[field] || '';
+          $('accountInlineEditForm').classList.remove('hidden');
+          $('accountInlineEditInput').focus();
+        });
+      });
+      $('cancelAccountInlineEdit').addEventListener('click', () => $('accountInlineEditForm').classList.add('hidden'));
+      $('accountInlineEditForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = $('accountInlineEditInput').value.trim();
+        if (!val || !state.editingAccountField) return;
+        state.profile[state.editingAccountField] = val;
+        persistProfile();
+        updateAccountTabDisplays();
+        updateProfileDisplays();
+        $('accountInlineEditForm').classList.add('hidden');
+        showToast(t('savedToast'), 'success');
+      });
+
+      // Profile editor live preview & avatar upload
+      $('avatarUploadInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            const size = 256;
+            c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            state.profile.avatarDataUrl = c.toDataURL('image/jpeg', 0.82);
+            persistProfile();
+            updateProfileDisplays();
+            renderParticipants();
+            showToast(t('savedToast'), 'success');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      $('removeAvatarBtn').addEventListener('click', () => {
+        state.profile.avatarDataUrl = '';
+        persistProfile();
+        updateProfileDisplays();
+        renderParticipants();
+      });
+
+      document.querySelectorAll('#bannerColorSwatches button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.profile.bannerColor = btn.dataset.banner;
+          updateProfileDisplays();
+        });
+      });
+
+      $('profDisplayNameInput').addEventListener('input', (e) => {
+        state.profile.displayName = e.target.value || 'Rahim';
+        updateProfileDisplays();
+      });
+      $('profCustomStatusInput').addEventListener('input', (e) => {
+        state.profile.customStatus = e.target.value;
+        updateProfileDisplays();
+      });
+      $('profBioInput').addEventListener('input', (e) => {
+        state.profile.bio = e.target.value;
+        updateProfileDisplays();
+      });
+
+      $('saveProfileBtn').addEventListener('click', () => {
+        persistProfile();
+        updateProfileDisplays();
+        renderParticipants();
+        broadcastData({ type: 'hello', name: state.profile.displayName, color: state.profile.bannerColor });
+        showToast(t('savedToast'), 'success');
+      });
+
+      // Language cards
+      document.querySelectorAll('.lang-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const lang = card.dataset.lang;
+          if (!I18N[lang]) return;
+          state.lang = lang;
+          try { localStorage.setItem('nx_lang', lang); } catch (e) {}
+          applyLanguage();
+          showToast(t('savedToast'), 'success');
+        });
+      });
+
+      // Media & Dock listeners
+      $('toggleMicBtn').addEventListener('click', toggleMic);
+      $('miniMicBtn').addEventListener('click', toggleMic);
+      $('toggleCamBtn').addEventListener('click', toggleCam);
+      $('toggleScreenBtn').addEventListener('click', () => state.screenEnabled ? stopScreenShare() : openScreenSharePicker());
+      $('changeScreenQualityBtn').addEventListener('click', openScreenSharePicker);
+      $('stopScreenFromStageBtn').addEventListener('click', stopScreenShare);
+
+      document.querySelectorAll('.res-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => { state.pickerRes = btn.dataset.res; syncScreenPickerUI(); });
+      });
+      document.querySelectorAll('.fps-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => { state.pickerFps = Number(btn.dataset.fps); syncScreenPickerUI(); });
+      });
+      $('closeScreenShareModal').addEventListener('click', () => closeModal('screenShareModal'));
+      $('cancelScreenShareModal').addEventListener('click', () => closeModal('screenShareModal'));
+      $('confirmStartScreenBtn').addEventListener('click', startScreenShareWithSelectedOptions);
+
+      $('returnToVoiceStageBtn').addEventListener('click', switchToVoiceView);
+
+      $('miniDeafenBtn').addEventListener('click', () => {
+        state.deafened = !state.deafened;
+        state.peers.forEach((p) => applyPeerVolume(p));
+        updateVoiceUI(); renderParticipants();
+      });
+
+      $('disconnectVoiceBtn').addEventListener('click', () => {
+        if (state.rawMicStream) { state.rawMicStream.getTracks().forEach((tr) => tr.stop()); state.rawMicStream = null; }
+        if (state.camStream) { state.camStream.getTracks().forEach((tr) => tr.stop()); state.camStream = null; }
+        if (state.screenStream) stopScreenShare();
+        state.micEnabled = false; state.camEnabled = false;
+        state.peers.forEach((p) => { try { if (p.dataConn) p.dataConn.close(); } catch (e) {} try { if (p.mediaCall) p.mediaCall.close(); } catch (e) {} if (p.audioEl) p.audioEl.remove(); });
+        state.peers.clear();
+        updateVoiceUI(); renderParticipants();
+      });
+
+      $('fullscreenScreenBtn').addEventListener('click', () => {
+        const vid = $('featuredScreenVideo');
+        if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {});
+      });
+
+      // Soundboard
+      $('toggleSoundboardBtn').addEventListener('click', toggleSoundboard);
+      $('dockSoundboardBtn').addEventListener('click', toggleSoundboard);
+      $('stopAllSoundsBtn').addEventListener('click', stopAllSounds);
+      $('soundboardVolume').addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.settings.soundboardVolume = val;
+        $('soundboardVolumeVal').textContent = val + '%';
+        if (state.soundboardGainNode) state.soundboardGainNode.gain.value = val / 100;
+      });
+
+      $('uploadSoundInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const ctx = ensureAudioContext();
+          const audioBuffer = await ctx.decodeAudioData(await file.arrayBuffer());
+          const cleanName = file.name.replace(/\.[^/.]+$/, '').slice(0, 18);
+          state.customSounds.push({ id: 'custom-' + Date.now(), name: cleanName, emoji: '🎧', audioBuffer, color: 'from-[#5865f2]/25 to-purple-500/25 border-[#5865f2]/40' });
+          renderSoundboard();
+        } catch (err) {
+          showToast('Audio decode error.', 'error');
+        }
+        e.target.value = '';
+      });
+
+      // Chat forms
+      $('toggleChatBtn').addEventListener('click', toggleSideChat);
+      $('closeChatBtn').addEventListener('click', toggleSideChat);
+      $('chatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = $('chatInput').value.trim();
+        if (!text) return;
+        addSideChatMessage(state.profile.displayName, text, false);
+        broadcastData({ type: 'chat', author: state.profile.displayName, text });
+        $('chatInput').value = '';
+      });
+      $('mainTextForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = $('mainTextInput').value.trim();
+        if (!text) return;
+        const ch = getActiveTextChannel();
+        if (!ch) return;
+        ch.messages.push({ id: Date.now() + Math.random(), author: state.profile.displayName, text, system: false, time: formatTime(new Date()) });
+        renderMainTextChannel();
+        broadcastData({ type: 'text-channel-msg', channelId: ch.id, author: state.profile.displayName, text });
+        $('mainTextInput').value = '';
+      });
+
+      // Mobile sidebar
+      $('openLeftSidebarBtn').addEventListener('click', () => { $('leftSidebar').classList.remove('-translate-x-full'); $('mobileBackdrop').classList.remove('hidden'); });
+      $('closeLeftSidebarBtn').addEventListener('click', closeMobileSidebars);
+      $('mobileBackdrop').addEventListener('click', closeMobileSidebars);
+      $('roomCodeBadge').addEventListener('click', () => copyText($('roomCodeText').textContent, 'OK'));
+
+      // Create Channel
+      const openCreateModal = (defaultType = 'voice') => {
+        $('newChannelNameInput').value = '';
+        const radio = document.querySelector(`input[name="newChannelType"][value="${defaultType}"]`);
+        if (radio) radio.checked = true;
+        openModal('createChannelModal');
+      };
+      $('addVoiceChannelBtn').addEventListener('click', () => openCreateModal('voice'));
+      $('addTextChannelBtn').addEventListener('click', () => openCreateModal('text'));
+      $('openCreateChannelQuick').addEventListener('click', () => openCreateModal('voice'));
+      $('closeCreateChannelModal').addEventListener('click', () => closeModal('createChannelModal'));
+      $('cancelCreateChannel').addEventListener('click', () => closeModal('createChannelModal'));
+      $('createChannelForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('newChannelNameInput').value.trim();
+        if (!name) return;
+        const typeEl = document.querySelector('input[name="newChannelType"]:checked');
+        if (typeEl && typeEl.value === 'text') {
+          const slug = name.toLowerCase().replace(/\s+/g, '-');
+          const newCh = { id: 'txt-' + Date.now(), name: slug, messages: [{ id: 's-' + Date.now(), author: 'Noxis', system: true, text: `#${slug}`, time: formatTime(new Date()) }] };
+          state.textChannels.push(newCh);
+          closeModal('createChannelModal');
+          switchToTextView(newCh.id);
+        } else {
+          const newCh = { id: 'ch-' + Date.now(), name, code: state.myPeerId || generateShortCode() };
+          state.voiceChannels.push(newCh);
+          state.activeVoiceChannelId = newCh.id;
+          closeModal('createChannelModal');
+          switchToVoiceView();
+          openInviteModal();
+        }
+      });
+
+      // Invite & Join
+      $('inviteBtnSidebar').addEventListener('click', openInviteModal);
+      $('closeInviteModal').addEventListener('click', () => closeModal('inviteModal'));
+      $('copyCodeBtn').addEventListener('click', () => copyText($('inviteCodeField').value, 'OK'));
+      $('copyLinkBtn').addEventListener('click', () => copyText($('inviteLinkField').value, 'OK'));
+
+      const openJoinModal = () => { $('joinCodeInput').value = ''; openModal('joinRoomModal'); };
+      $('joinCodeBtnSidebar').addEventListener('click', openJoinModal);
+      $('openJoinRoomQuick').addEventListener('click', openJoinModal);
+      $('closeJoinRoomModal').addEventListener('click', () => closeModal('joinRoomModal'));
+      $('cancelJoinRoom').addEventListener('click', () => closeModal('joinRoomModal'));
+      $('joinRoomForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        let val = $('joinCodeInput').value.trim();
+        if (!val) return;
+        const m = val.match(/[?&#]room=([^&#]+)/);
+        if (m) val = decodeURIComponent(m[1]);
+        closeModal('joinRoomModal');
+        connectToPeer(val);
+      });
+
+      $('openFreeGuideBtn').addEventListener('click', () => openModal('freeGuideModal'));
+      $('closeFreeGuideModal').addEventListener('click', () => closeModal('freeGuideModal'));
+
+      // Audio/Video settings controls
+      $('refreshDevicesBtn').addEventListener('click', () => { refreshDeviceLists(); showToast('OK', 'info'); });
+      $('saveAudioSettingsBtn').addEventListener('click', saveMediaSettings);
+      $('saveVideoSettingsBtn').addEventListener('click', saveMediaSettings);
+      $('micGainSlider').addEventListener('input', (e) => { state.settings.micGain = Number(e.target.value); $('micGainVal').textContent = state.settings.micGain + '%'; applyMicMuteState(); });
+      $('masterVolumeSlider').addEventListener('input', (e) => { state.settings.masterVolume = Number(e.target.value); $('masterVolumeVal').textContent = state.settings.masterVolume + '%'; state.peers.forEach((p) => applyPeerVolume(p)); });
+      $('screenBitrateSlider').addEventListener('input', (e) => { state.settings.screenBitrate = Number(e.target.value); $('bitrateVal').textContent = state.settings.screenBitrate + ' Mbps'; });
+
+      $('micLoopbackBtn').addEventListener('click', async () => {
+        ensureAudioContext();
+        if (!state.rawMicStream) await toggleMic();
+        state.loopbackEnabled = !state.loopbackEnabled;
+        if (state.loopbackGainNode) state.loopbackGainNode.gain.value = state.loopbackEnabled ? 0.85 : 0;
+        $('micLoopbackBtn').textContent = state.loopbackEnabled ? t('stopListenBtn') : t('listenSelfBtn');
+        $('micLoopbackBtn').classList.toggle('bg-[#da373c]', state.loopbackEnabled);
+      });
+
+      // Keyboard shortcuts (ESC closes settings, PTT, Soundboard 1-8)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeSettingsPage();
+          hideProfilePopover();
+          return;
+        }
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (state.settings.pttEnabled && e.code === state.settings.pttKey) {
+          e.preventDefault();
+          if (!state.pttPressed) { state.pttPressed = true; applyMicMuteState(); updateVoiceUI(); }
+          return;
+        }
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < BUILTIN_SOUNDS.length) triggerSoundEffect(BUILTIN_SOUNDS[idx]);
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (state.settings.pttEnabled && e.code === state.settings.pttKey && state.pttPressed) {
+          state.pttPressed = false; applyMicMuteState(); updateVoiceUI();
+        }
+      });
+
+      // ================== INIT ==================
+      renderChannels();
+      renderSoundboard();
+      renderSideChat();
+      renderMainTextChannel();
+      updateVoiceUI();
+      applyLanguage();
+      refreshDeviceLists();
+      initPeerJS();
+    })();
+  </script>
+</body>
+</html>
